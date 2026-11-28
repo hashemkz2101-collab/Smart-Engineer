@@ -44,3 +44,15 @@ def test_unknown_fields_and_versions_are_rejected():
     for bad in ({**empty_model(), "extra": 1}, {**empty_model(), "schemaVersion": 2}):
         with pytest.raises(ValidationError):
             BuildingModel.model_validate(bad)
+
+
+def test_huge_integer_is_rejected_not_crashing():
+    with pytest.raises(GeometryError) as info:
+        polygon_twice_area_mm2([(0, 0), (10**400, 0), (0, 10)])
+    assert info.value.code == "invalid_coordinate"
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf")])
+def test_non_finite_is_rejected(value):
+    with pytest.raises(GeometryError):
+        polygon_twice_area_mm2([(0, 0), (value, 0), (0, 10)])

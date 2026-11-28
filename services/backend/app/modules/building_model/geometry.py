@@ -15,9 +15,8 @@ class GeometryError(ValueError):
 
 
 def is_valid_point(p: Point) -> bool:
-    return all(
-        math.isfinite(v) and v == int(v) and abs(v) <= MAX_COORD_MM for v in p
-    )
+    # the range check comes first: huge integers cannot be converted to float
+    return all(abs(v) <= MAX_COORD_MM and v == int(v) for v in p)
 
 
 def _cross(o, a, b) -> int:
