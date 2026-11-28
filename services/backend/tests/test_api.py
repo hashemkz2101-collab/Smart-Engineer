@@ -1,0 +1,202 @@
+"""API tests against a real PostgreSQL database that is migrated from empty."""
+import os
+from datetime import timedelta
+from pathlib import Path
+
+import pytest
+
+URL = os.environ.get("SE_DATABASE_URL")
+if not URL:
+    pytest.skip("SE_DATABASE_URL is not set", allow_module_level=True)
+
+from alembic import command  # noqa: E402
+from alembic.autogenerate import compare_metadata  # noqa: E402
+from alembic.config import Config  # noqa: E402
+from alembic.migration import MigrationContext  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy import text, update  # noqa: E402
+
+from app.config import Settings  # noqa: E402
+from app.db import Base, now  # noqa: E402
+from app.main import create_app  # noqa: E402
+from app.modules.user_management.models import UserToken  # noqa: E402
+
+BACKEND = Path(__file__).parents[1]
+PASSWORD = "correct-horse-battery"
+
+
+class FakeMailer:
+    def __init__(self):
+        self.sent = []
+
+    def send_reset(self, email, token):
+        self.sent.append((email, token))
+
+
+@pytest.fixture(scope="session")
+def app():
+    config = Config(str(BACKEND / "alembic.ini"))
+    command.upgrade(config, "head")
+    command.downgrade(config, "base")  # test database only
+    command.upgrade(config, "head")
+    application = create_app(Settings(database_url=URL))
+    yield application
+    application.state.engine.dispose()
+
+
+@pytest.fixture()
+def client(app):
+    with app.state.engine.begin() as conn:
+        conn.execute(text(
+            "TRUNCATE project_versions, projects, auth_attempts, user_tokens, users"))
+    app.state.mailer = FakeMailer()
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def register(client, email="a@example.com"):
+    return client.post("/api/v1/auth/register",
+                       json={"email": email, "password": PASSWORD, "display_name": "A"})
+
+
+def login(client, email="a@example.com", password=PASSWORD):
+    return client.post("/api/v1/auth/login", json={"email": email, "password": password})
+
+
+def auth(client, email="a@example.com"):
+    register(client, email)
+    return {"Authorization": f"Bearer {login(client, email).json()['access_token']}"}
+
+
+def test_migrations_match_models(app):
+    with app.state.engine.connect() as conn:
+        assert compare_metadata(MigrationContext.configure(conn), Base.metadata) == []
+
+
+def test_health(client):
+    assert client.get("/health").json() == {"status": "ok"}
+
+
+def test_register_login_logout(client):
+    assert register(client).status_code == 201
+    assert register(client, "A@Example.com").status_code == 409
+    assert login(client, password="wrong").status_code == 401
+    headers = {"Authorization": f"Bearer {login(client).json()['access_token']}"}
+    assert client.get("/api/v1/auth/me", headers=headers).json()["email"] == "a@example.com"
+    renamed = client.patch("/api/v1/auth/me", headers=headers, json={"display_name": "B"})
+    assert renamed.json()["display_name"] == "B"
+    assert client.post("/api/v1/auth/logout", headers=headers).status_code == 204
+    assert client.get("/api/v1/auth/me", headers=headers).status_code == 401
+
+
+def test_weak_password_is_refused(client):
+    response = client.post("/api/v1/auth/register", json={
+        "email": "a@example.com", "password": "short", "display_name": "A"})
+    assert response.status_code == 422
+
+
+def test_login_rate_limit(client):
+    register(client)
+    for _ in range(5):
+        assert login(client, password="wrong").status_code == 401
+    assert login(client).status_code == 429
+
+
+def test_expired_session(app, client):
+    headers = auth(client)
+    with app.state.sessions() as db:
+        db.execute(update(UserToken).values(expires_at=now() - timedelta(seconds=1)))
+        db.commit()
+    assert client.get("/api/v1/auth/me", headers=headers).status_code == 401
+
+
+def test_password_reset(app, client):
+    headers = auth(client)
+    url = "/api/v1/auth/password-reset"
+    unknown = client.post(f"{url}/request", json={"email": "nobody@example.com"})
+    known = client.post(f"{url}/request", json={"email": "a@example.com"})
+    assert (unknown.status_code, unknown.json()) == (known.status_code, known.json())
+    [(email, token)] = app.state.mailer.sent
+    assert email == "a@example.com"
+    # a reset token is not a login token
+    bad = {"Authorization": f"Bearer {token}"}
+    assert client.get("/api/v1/auth/me", headers=bad).status_code == 401
+    body = {"token": token, "password": "a-brand-new-password"}
+    assert client.post(f"{url}/confirm", json=body).status_code == 204
+    assert client.post(f"{url}/confirm", json=body).status_code == 400
+    assert client.get("/api/v1/auth/me", headers=headers).status_code == 401
+    assert login(client).status_code == 401
+    assert login(client, password="a-brand-new-password").status_code == 200
+
+
+def test_reset_without_email_configuration(app, client):
+    app.state.mailer = None
+    response = client.post("/api/v1/auth/password-reset/request",
+                           json={"email": "a@example.com"})
+    assert response.status_code == 503
+
+
+def model_with_site():
+    return {
+        "schemaVersion": 1, "units": "mm",
+        "site": {"boundary": [{"x": 0, "y": 0}, {"x": 9000, "y": 0}, {"x": 0, "y": 9000}],
+                 "northAngleDeg": 0},
+        "levels": [{"id": "l0", "name": "همکف", "elevationMm": 0}], "elements": [],
+    }
+
+
+def test_project_versions_and_restore(client):
+    headers = auth(client)
+    project = client.post("/api/v1/projects", headers=headers, json={"name": "خانه"}).json()
+    base = f"/api/v1/projects/{project['id']}"
+    saved = client.post(f"{base}/versions", headers=headers,
+                        json={"base_version": 1, "model": model_with_site()})
+    assert saved.status_code == 201 and saved.json()["current_version"] == 2
+    assert client.get(base, headers=headers).json()["model"] == model_with_site()
+    stale = client.post(f"{base}/versions", headers=headers,
+                        json={"base_version": 1, "model": model_with_site()})
+    assert stale.status_code == 409
+    restored = client.post(f"{base}/versions/1/restore", headers=headers,
+                           json={"base_version": 2})
+    assert restored.json()["current_version"] == 3
+    assert client.get(base, headers=headers).json()["model"]["site"]["boundary"] is None
+    assert client.get(f"{base}/versions/2", headers=headers).json()["model"] == model_with_site()
+    numbers = [v["number"] for v in client.get(f"{base}/versions", headers=headers).json()]
+    assert numbers == [3, 2, 1]
+
+
+def test_invalid_model_is_not_saved(client):
+    headers = auth(client)
+    pid = client.post("/api/v1/projects", headers=headers, json={"name": "x"}).json()["id"]
+    model = model_with_site()
+    model["site"]["boundary"] = model["site"]["boundary"][:2]
+    response = client.post(f"/api/v1/projects/{pid}/versions", headers=headers,
+                           json={"base_version": 1, "model": model})
+    assert response.status_code == 422
+    assert response.json()["detail"]["errors"] == ["site_too_few_points"]
+    assert client.get(f"/api/v1/projects/{pid}", headers=headers).json()["current_version"] == 1
+
+
+def test_isolation_and_soft_delete(client):
+    owner = auth(client)
+    other = auth(client, "b@example.com")
+    pid = client.post("/api/v1/projects", headers=owner, json={"name": "x"}).json()["id"]
+    base = f"/api/v1/projects/{pid}"
+    assert client.get(base).status_code == 401
+    assert client.get("/api/v1/projects", headers=other).json() == []
+    for response in (
+        client.get(base, headers=other),
+        client.patch(base, headers=other, json={"name": "y"}),
+        client.delete(base, headers=other),
+        client.post(f"{base}/undelete", headers=other),
+        client.get(f"{base}/versions/1", headers=other),
+        client.post(f"{base}/versions", headers=other,
+                    json={"base_version": 1, "model": model_with_site()}),
+    ):
+        assert response.status_code == 404
+    assert client.delete(base, headers=owner).status_code == 204
+    assert client.get(base, headers=owner).status_code == 404
+    deleted = client.get("/api/v1/projects?deleted=true", headers=owner).json()
+    assert [p["id"] for p in deleted] == [pid]
+    assert client.post(f"{base}/undelete", headers=owner).status_code == 200
+    assert client.get(base, headers=owner).status_code == 200

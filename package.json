@@ -1,0 +1,11 @@
+{
+  "name": "smart-engineer",
+  "private": true,
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "build:model": "npm run build -w @smart-engineer/building-model",
+    "test": "npm run test -w @smart-engineer/building-model",
+    "build:web": "npm run build:model && npm run build -w @smart-engineer/web"
+  },
+  "engines": { "node": ">=22" }
+}

@@ -1,0 +1,152 @@
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException, Response
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.db import get_db, now
+from app.modules.building_model.schema import BuildingModel, check_model, empty_model
+from app.modules.user_management.api import current_user
+from app.modules.user_management.models import User
+
+from .models import Project, ProjectVersion
+
+router = APIRouter(prefix="/projects", tags=["projects"])
+
+
+class NameIn(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+
+
+class SaveIn(BaseModel):
+    base_version: int = Field(ge=1)
+    model: BuildingModel
+
+
+class RestoreIn(BaseModel):
+    base_version: int = Field(ge=1)
+
+
+def _owned(db: Session, project_id: uuid.UUID, user: User, lock: bool = False,
+           include_deleted: bool = False) -> Project:
+    query = select(Project).where(Project.id == project_id, Project.owner_id == user.id)
+    if not include_deleted:
+        query = query.where(Project.deleted_at.is_(None))
+    if lock:
+        query = query.with_for_update()
+    project = db.scalar(query)
+    if not project:
+        # same answer for "missing" and "belongs to someone else"
+        raise HTTPException(404, "project_not_found")
+    return project
+
+
+def _summary(p: Project) -> dict:
+    return {"id": str(p.id), "name": p.name, "current_version": p.current_version,
+            "created_at": p.created_at, "updated_at": p.updated_at}
+
+
+def _version(db: Session, p: Project, number: int) -> ProjectVersion:
+    row = db.get(ProjectVersion, (p.id, number))
+    if not row:
+        raise HTTPException(404, "version_not_found")
+    return row
+
+
+def _append(db: Session, p: Project, base_version: int, model: dict) -> dict:
+    """Optimistic concurrency: a save based on an old version is refused, never merged silently."""
+    if base_version != p.current_version:
+        raise HTTPException(409, {"code": "version_conflict", "current_version": p.current_version})
+    p.current_version += 1
+    p.updated_at = now()
+    db.add(ProjectVersion(project_id=p.id, number=p.current_version, model=model))
+    db.commit()
+    return _summary(p)
+
+
+@router.post("", status_code=201)
+def create(body: NameIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    project = Project(id=uuid.uuid4(), owner_id=user.id, name=body.name, current_version=1)
+    db.add(project)
+    db.flush()
+    db.add(ProjectVersion(project_id=project.id, number=1, model=empty_model()))
+    db.commit()
+    return _summary(project)
+
+
+@router.get("")
+def list_projects(deleted: bool = False, user: User = Depends(current_user),
+                  db: Session = Depends(get_db)):
+    condition = Project.deleted_at.is_not(None) if deleted else Project.deleted_at.is_(None)
+    rows = db.scalars(select(Project).where(Project.owner_id == user.id, condition)
+                      .order_by(Project.updated_at.desc()))
+    return [_summary(p) for p in rows]
+
+
+@router.get("/{project_id}")
+def read(project_id: uuid.UUID, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    p = _owned(db, project_id, user)
+    return {**_summary(p), "model": _version(db, p, p.current_version).model}
+
+
+@router.patch("/{project_id}")
+def rename(project_id: uuid.UUID, body: NameIn, user: User = Depends(current_user),
+           db: Session = Depends(get_db)):
+    p = _owned(db, project_id, user, lock=True)
+    p.name = body.name
+    db.commit()
+    return _summary(p)
+
+
+@router.delete("/{project_id}", status_code=204)
+def remove(project_id: uuid.UUID, user: User = Depends(current_user),
+           db: Session = Depends(get_db)):
+    _owned(db, project_id, user, lock=True).deleted_at = now()
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/{project_id}/undelete")
+def undelete(project_id: uuid.UUID, user: User = Depends(current_user),
+             db: Session = Depends(get_db)):
+    p = _owned(db, project_id, user, lock=True, include_deleted=True)
+    p.deleted_at = None
+    db.commit()
+    return _summary(p)
+
+
+@router.post("/{project_id}/versions", status_code=201)
+def save(project_id: uuid.UUID, body: SaveIn, user: User = Depends(current_user),
+         db: Session = Depends(get_db)):
+    errors = check_model(body.model)
+    if errors:
+        raise HTTPException(422, {"code": "invalid_model", "errors": errors})
+    p = _owned(db, project_id, user, lock=True)
+    return _append(db, p, body.base_version, body.model.model_dump(mode="json"))
+
+
+@router.get("/{project_id}/versions")
+def versions(project_id: uuid.UUID, user: User = Depends(current_user),
+             db: Session = Depends(get_db)):
+    p = _owned(db, project_id, user)
+    rows = db.execute(select(ProjectVersion.number, ProjectVersion.created_at)
+                      .where(ProjectVersion.project_id == p.id)
+                      .order_by(ProjectVersion.number.desc()))
+    return [{"number": n, "created_at": c} for n, c in rows]
+
+
+@router.get("/{project_id}/versions/{number}")
+def read_version(project_id: uuid.UUID, number: int, user: User = Depends(current_user),
+                 db: Session = Depends(get_db)):
+    p = _owned(db, project_id, user)
+    row = _version(db, p, number)
+    return {"number": row.number, "created_at": row.created_at, "model": row.model}
+
+
+@router.post("/{project_id}/versions/{number}/restore", status_code=201)
+def restore(project_id: uuid.UUID, number: int, body: RestoreIn,
+            user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Restoring adds a new version; history is never rewritten."""
+    p = _owned(db, project_id, user, lock=True)
+    return _append(db, p, body.base_version, _version(db, p, number).model)

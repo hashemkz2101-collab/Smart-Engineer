@@ -1,0 +1,12 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Smart Engineer",
+  "version": "0.1.0",
+  "identifier": "com.smartengineer.desktop",
+  "build": { "frontendDist": "../../web/out" },
+  "app": {
+    "windows": [{ "title": "Smart Engineer", "width": 1280, "height": 800 }],
+    "security": { "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost" }
+  },
+  "bundle": { "active": true, "targets": ["nsis"], "icon": ["icons/icon.png", "icons/icon.ico"] }
+}
