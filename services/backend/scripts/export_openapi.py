@@ -17,6 +17,7 @@ def contract() -> dict:
 
 
 if __name__ == "__main__":
+    TARGET.parent.mkdir(exist_ok=True)
     TARGET.write_text(
         json.dumps(contract(), indent=2, sort_keys=True, ensure_ascii=False) + "\n", "utf-8"
     )
