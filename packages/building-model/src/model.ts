@@ -1,6 +1,10 @@
 import { GeometryError, MAX_COORD_MM, isValidPoint, validatePolygon, type Point } from "./geometry.js";
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
+export const MAX_LAYERS = 200;
+export const MAX_DRAWINGS = 20_000;
+export const MAX_POLYLINE_POINTS = 5000;
+export const DEFAULT_LAYER_ID = "layer-0";
 export const MAX_LEVELS = 200;
 export const MAX_ELEMENTS = 20_000;
 
@@ -20,18 +24,50 @@ export interface Wall {
   heightMm: number;
 }
 
+export interface Layer { id: string; name: string; color: string; visible: boolean; locked: boolean }
+
+interface DrawingBase {
+  id: string;
+  layerId: string;
+  /** null: not bound to a level (for example site drafting) */
+  levelId: string | null;
+  locked: boolean;
+}
+export interface LineDrawing extends DrawingBase { type: "line"; start: Point; end: Point }
+export interface PolylineDrawing extends DrawingBase { type: "polyline"; points: Point[]; closed: boolean }
+export interface CircleDrawing extends DrawingBase { type: "circle"; center: Point; radiusMm: number }
+export type Drawing = LineDrawing | PolylineDrawing | CircleDrawing;
+
 export interface BuildingModel {
   schemaVersion: typeof SCHEMA_VERSION;
   units: "mm";
   site: { boundary: Point[] | null; northAngleDeg: number | null };
   levels: Level[];
   elements: Wall[];
+  layers: Layer[];
+  drawings: Drawing[];
 }
 
 /** Missing data stays null; it is never guessed. */
 export function emptyModel(): BuildingModel {
   return { schemaVersion: SCHEMA_VERSION, units: "mm",
-    site: { boundary: null, northAngleDeg: null }, levels: [], elements: [] };
+    site: { boundary: null, northAngleDeg: null }, levels: [], elements: [],
+    layers: [defaultLayer()], drawings: [] };
+}
+
+export function defaultLayer(): Layer {
+  return { id: DEFAULT_LAYER_ID, name: "لایه پایه", color: "#e6e9ec", visible: true, locked: false };
+}
+
+/** Brings a stored model of any supported version to the current one. Never drops data. */
+export function upgradeModel(raw: unknown): BuildingModel {
+  const version = (raw as { schemaVersion?: unknown } | null)?.schemaVersion;
+  if (version === SCHEMA_VERSION) return raw as BuildingModel;
+  if (version === 1) {
+    return { ...(raw as object), schemaVersion: SCHEMA_VERSION,
+      layers: [defaultLayer()], drawings: [] } as unknown as BuildingModel;
+  }
+  throw new Error("unsupported_schema_version");
 }
 
 /**
@@ -42,7 +78,10 @@ export function checkModel(m: BuildingModel): string[] {
   const errors: string[] = [];
   if (m.levels.length > MAX_LEVELS) errors.push("too_many_levels");
   if (m.elements.length > MAX_ELEMENTS) errors.push("too_many_elements");
-  const ids = [...m.levels.map((l) => l.id), ...m.elements.map((e) => e.id)];
+  if (m.layers.length === 0) errors.push("no_layers");
+  if (m.layers.length > MAX_LAYERS) errors.push("too_many_layers");
+  if (m.drawings.length > MAX_DRAWINGS) errors.push("too_many_drawings");
+  const ids = [m.levels, m.elements, m.layers, m.drawings].flatMap((list) => list.map((i) => i.id));
   if (new Set(ids).size !== ids.length) errors.push("duplicate_id");
   if (m.site.boundary !== null) {
     try { validatePolygon(m.site.boundary); }
@@ -53,5 +92,28 @@ export function checkModel(m: BuildingModel): string[] {
   if (m.elements.some((e) => !levelIds.has(e.levelId))) errors.push("unknown_level");
   if (m.elements.some((e) => !isValidPoint(e.start) || !isValidPoint(e.end))) errors.push("invalid_coordinate");
   if (m.elements.some((e) => e.start.x === e.end.x && e.start.y === e.end.y)) errors.push("zero_length_wall");
+  const layerIds = new Set(m.layers.map((l) => l.id));
+  if (m.drawings.some((d) => !layerIds.has(d.layerId))) errors.push("unknown_layer");
+  if (m.drawings.some((d) => d.levelId !== null && !levelIds.has(d.levelId))) errors.push("unknown_drawing_level");
+  for (const code of DRAWING_ERRORS) {
+    if (m.drawings.some((d) => drawingError(d) === code)) errors.push(code);
+  }
   return errors;
+}
+
+const DRAWING_ERRORS = ["invalid_drawing_coordinate", "degenerate_drawing"] as const;
+
+/** Geometry check of one drawing; null when it is usable. */
+export function drawingError(d: Drawing): (typeof DRAWING_ERRORS)[number] | null {
+  const points = d.type === "line" ? [d.start, d.end] : d.type === "polyline" ? d.points : [d.center];
+  if (!points.every(isValidPoint)) return "invalid_drawing_coordinate";
+  const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y;
+  if (d.type === "circle") {
+    if (!Number.isInteger(d.radiusMm) || d.radiusMm <= 0) return "degenerate_drawing";
+    return d.radiusMm > MAX_COORD_MM ? "invalid_drawing_coordinate" : null;
+  }
+  if (points.length < (d.type === "polyline" && d.closed ? 3 : 2)) return "degenerate_drawing";
+  if (points.some((p, i) => i > 0 && same(p, points[i - 1]!))) return "degenerate_drawing";
+  if (d.type === "polyline" && d.closed && same(points[0]!, points[points.length - 1]!)) return "degenerate_drawing";
+  return null;
 }

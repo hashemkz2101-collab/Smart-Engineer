@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { ApiError, type ProjectSummary } from "@smart-engineer/api-client";
+import { ApiError, type ProjectDetail, type ProjectSummary } from "@smart-engineer/api-client";
 import { api, message } from "./session";
 
-export function Projects({ onSessionLost }: { onSessionLost: () => Promise<void> }) {
+export function Projects({ onSessionLost, onOpen }: {
+  onSessionLost: () => Promise<void>; onOpen: (project: ProjectDetail) => void;
+}) {
   const [deleted, setDeleted] = useState(false);
   const [items, setItems] = useState<ProjectSummary[] | null>(null);
   const [status, setStatus] = useState("");
@@ -46,7 +48,12 @@ export function Projects({ onSessionLost }: { onSessionLost: () => Promise<void>
               <span>{p.name} <small>(نسخه {p.current_version})</small></span>
               {deleted
                 ? <button onClick={() => void run(() => api.undeleteProject(p.id))}>بازگردانی</button>
-                : <button onClick={() => void run(() => api.deleteProject(p.id))}>حذف</button>}
+                : (
+                  <span>
+                    <button onClick={() => void run(async () => onOpen(await api.readProject(p.id)))}>باز کردن</button>{" "}
+                    <button onClick={() => void run(() => api.deleteProject(p.id))}>حذف</button>
+                  </span>
+                )}
             </li>
           ))}
         </ul>

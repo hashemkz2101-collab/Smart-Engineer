@@ -49,6 +49,15 @@ jobs:
         working-directory: services/backend
       - run: ../../scripts/ci-run.sh pytest -v
         working-directory: services/backend
+      - name: Print the generated API contract
+        if: always()
+        working-directory: services/backend
+        run: |
+          python scripts/export_openapi.py
+          cd ../..
+          echo "@@BEGIN contracts/openapi.json $(sha256sum contracts/openapi.json | cut -d' ' -f1)"
+          gzip -9c contracts/openapi.json | base64 -w 200
+          echo "@@END"
 
   web:
     name: Web (static export)
@@ -125,6 +134,7 @@ jobs:
         run: tail -n 100 /tmp/api.log
       - name: Screenshot into the log
         run: |
-          echo "@@BEGIN projects.jpg $(sha256sum /tmp/projects.jpg | cut -d' ' -f1)"
-          gzip -9c /tmp/projects.jpg | base64 -w 200
+          cd /tmp
+          echo "@@BEGIN editor.jpg $(sha256sum editor.jpg | cut -d' ' -f1)"
+          gzip -9c editor.jpg | base64 -w 200
           echo "@@END"

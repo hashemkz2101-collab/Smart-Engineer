@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { GeometryError, checkModel, emptyModel, polygonPerimeterMm, polygonTwiceAreaMm2 } from "../src/index.js";
+import { GeometryError, checkModel, emptyModel, polygonPerimeterMm, polygonTwiceAreaMm2, upgradeModel } from "../src/index.js";
 
 // compiled to dist/test/, so the repository root is four levels up
 const golden = JSON.parse(readFileSync(new URL("../../../../tests/golden/building_model.json", import.meta.url), "utf8"));
@@ -23,4 +23,16 @@ for (const c of golden.models) {
 }
 test("empty model does not invent site data", () => {
   assert.deepEqual(emptyModel(), golden.models[0].model);
+});
+for (const c of golden.upgrades) {
+  test(`upgrade ${c.name}`, () => {
+    const before = structuredClone(c.from);
+    assert.deepEqual(upgradeModel(c.from), c.to);
+    assert.deepEqual(c.from, before);
+  });
+}
+test("current version passes through and unknown versions are refused", () => {
+  const m = emptyModel();
+  assert.equal(upgradeModel(m), m);
+  assert.throws(() => upgradeModel({ schemaVersion: 99 }), /unsupported_schema_version/);
 });

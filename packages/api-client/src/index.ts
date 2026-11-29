@@ -1,5 +1,5 @@
 import type {
-  AcceptedOut, ProfileOut, ProjectDetail, ProjectSummary, SessionOut,
+  AcceptedOut, BuildingModel, ProfileOut, ProjectDetail, ProjectSummary, SessionOut,
 } from "./types.gen.js";
 
 export type * from "./types.gen.js";
@@ -67,6 +67,8 @@ export function createClient(options: ClientOptions) {
       call<ProjectSummary[]>("GET", `/projects?deleted=${deleted}`),
     createProject: (name: string) => call<ProjectSummary>("POST", "/projects", { name }),
     readProject: (projectId: string) => call<ProjectDetail>("GET", `/projects/${id(projectId)}`),
+    saveVersion: (projectId: string, base_version: number, model: BuildingModel) =>
+      call<ProjectSummary>("POST", `/projects/${id(projectId)}/versions`, { base_version, model }),
     deleteProject: (projectId: string) => call<void>("DELETE", `/projects/${id(projectId)}`),
     undeleteProject: (projectId: string) =>
       call<ProjectSummary>("POST", `/projects/${id(projectId)}/undelete`),

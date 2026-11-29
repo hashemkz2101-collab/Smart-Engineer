@@ -7,7 +7,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_db, now
-from app.modules.building_model.schema import BuildingModel, check_model, empty_model
+from app.modules.building_model.schema import (
+    BuildingModel, check_model, empty_model, upgrade_model,
+)
 from app.modules.user_management.api import current_user
 from app.modules.user_management.models import User
 
@@ -112,7 +114,7 @@ def list_projects(deleted: bool = False, user: User = Depends(current_user),
              response_model=ProjectDetail)
 def read(project_id: uuid.UUID, user: User = Depends(current_user), db: Session = Depends(get_db)):
     p = _owned(db, project_id, user)
-    return {**_summary(p), "model": _version(db, p, p.current_version).model}
+    return {**_summary(p), "model": upgrade_model(_version(db, p, p.current_version).model)}
 
 
 @router.patch("/{project_id}",
@@ -171,7 +173,8 @@ def read_version(project_id: uuid.UUID, number: int, user: User = Depends(curren
                  db: Session = Depends(get_db)):
     p = _owned(db, project_id, user)
     row = _version(db, p, number)
-    return {"number": row.number, "created_at": row.created_at, "model": row.model}
+    return {"number": row.number, "created_at": row.created_at,
+            "model": upgrade_model(row.model)}
 
 
 @router.post("/{project_id}/versions/{number}/restore", status_code=201,
@@ -180,4 +183,4 @@ def restore(project_id: uuid.UUID, number: int, body: RestoreIn,
             user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Restoring adds a new version; history is never rewritten."""
     p = _owned(db, project_id, user, lock=True)
-    return _append(db, p, body.base_version, _version(db, p, number).model)
+    return _append(db, p, body.base_version, upgrade_model(_version(db, p, number).model))
