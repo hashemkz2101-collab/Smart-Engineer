@@ -1,0 +1,556 @@
+{
+ "polygons": [
+  {
+   "name": "rectangle",
+   "points": [
+    {
+     "x": 0,
+     "y": 0
+    },
+    {
+     "x": 10000,
+     "y": 0
+    },
+    {
+     "x": 10000,
+     "y": 20000
+    },
+    {
+     "x": 0,
+     "y": 20000
+    }
+   ],
+   "twiceAreaMm2": "400000000",
+   "perimeterMm": 60000
+  },
+  {
+   "name": "clockwise_rectangle",
+   "points": [
+    {
+     "x": 0,
+     "y": 0
+    },
+    {
+     "x": 0,
+     "y": 20000
+    },
+    {
+     "x": 10000,
+     "y": 20000
+    },
+    {
+     "x": 10000,
+     "y": 0
+    }
+   ],
+   "twiceAreaMm2": "400000000",
+   "perimeterMm": 60000
+  },
+  {
+   "name": "l_shape",
+   "points": [
+    {
+     "x": 0,
+     "y": 0
+    },
+    {
+     "x": 6000,
+     "y": 0
+    },
+    {
+     "x": 6000,
+     "y": 3000
+    },
+    {
+     "x": 3000,
+     "y": 3000
+    },
+    {
+     "x": 3000,
+     "y": 6000
+    },
+    {
+     "x": 0,
+     "y": 6000
+    }
+   ],
+   "twiceAreaMm2": "54000000",
+   "perimeterMm": 24000
+  },
+  {
+   "name": "triangle_345",
+   "points": [
+    {
+     "x": 0,
+     "y": 0
+    },
+    {
+     "x": 3000,
+     "y": 0
+    },
+    {
+     "x": 0,
+     "y": 4000
+    }
+   ],
+   "twiceAreaMm2": "12000000",
+   "perimeterMm": 12000
+  },
+  {
+   "name": "irregular_negative",
+   "points": [
+    {
+     "x": -5000,
+     "y": -2000
+    },
+    {
+     "x": 7000,
+     "y": -1000
+    },
+    {
+     "x": 5000,
+     "y": 8000
+    },
+    {
+     "x": -6000,
+     "y": 6000
+    }
+   ],
+   "twiceAreaMm2": "200000000",
+   "perimeterMm": 40503.73667188268
+  },
+  {
+   "name": "large_offset",
+   "points": [
+    {
+     "x": 9000000,
+     "y": 9000000
+    },
+    {
+     "x": 9000001,
+     "y": 9000000
+    },
+    {
+     "x": 9000000,
+     "y": 9000001
+    }
+   ],
+   "twiceAreaMm2": "1",
+   "perimeterMm": 3.414213562373095
+  },
+  {
+   "name": "huge_square",
+   "points": [
+    {
+     "x": -10000000,
+     "y": -10000000
+    },
+    {
+     "x": 10000000,
+     "y": -10000000
+    },
+    {
+     "x": 10000000,
+     "y": 10000000
+    },
+    {
+     "x": -10000000,
+     "y": 10000000
+    }
+   ],
+   "twiceAreaMm2": "800000000000000",
+   "perimeterMm": 80000000
+  }
+ ],
+ "invalidPolygons": [
+  {
+   "name": "two_points",
+   "points": [
+    {
+     "x": 0,
+     "y": 0
+    },
+    {
+     "x": 1,
+     "y": 0
+    }
+   ],
+   "error": "too_few_points"
+  },
+  {
+   "name": "bowtie",
+   "points": [
+    {
+     "x": 0,
+     "y": 0
+    },
+    {
+     "x": 10,
+     "y": 10
+    },
+    {
+     "x": 10,
+     "y": 0
+    },
+    {
+     "x": 0,
+     "y": 10
+    }
+   ],
+   "error": "self_intersection"
+  },
+  {
+   "name": "collinear",
+   "points": [
+    {
+     "x": 0,
+     "y": 0
+    },
+    {
+     "x": 5,
+     "y": 0
+    },
+    {
+     "x": 10,
+     "y": 0
+    }
+   ],
+   "error": "self_intersection"
+  },
+  {
+   "name": "fold_back",
+   "points": [
+    {
+     "x": 0,
+     "y": 0
+    },
+    {
+     "x": 10,
+     "y": 0
+    },
+    {
+     "x": 5,
+     "y": 0
+    },
+    {
+     "x": 5,
+     "y": 5
+    }
+   ],
+   "error": "self_intersection"
+  },
+  {
+   "name": "vertex_on_edge",
+   "points": [
+    {
+     "x": 0,
+     "y": 0
+    },
+    {
+     "x": 10,
+     "y": 0
+    },
+    {
+     "x": 10,
+     "y": 10
+    },
+    {
+     "x": 5,
+     "y": 0
+    },
+    {
+     "x": 0,
+     "y": 10
+    }
+   ],
+   "error": "self_intersection"
+  },
+  {
+   "name": "duplicate",
+   "points": [
+    {
+     "x": 0,
+     "y": 0
+    },
+    {
+     "x": 10,
+     "y": 0
+    },
+    {
+     "x": 10,
+     "y": 0
+    },
+    {
+     "x": 0,
+     "y": 10
+    }
+   ],
+   "error": "duplicate_point"
+  },
+  {
+   "name": "non_integer",
+   "points": [
+    {
+     "x": 0,
+     "y": 0
+    },
+    {
+     "x": 10.5,
+     "y": 0
+    },
+    {
+     "x": 0,
+     "y": 10
+    }
+   ],
+   "error": "invalid_coordinate"
+  },
+  {
+   "name": "out_of_range",
+   "points": [
+    {
+     "x": 0,
+     "y": 0
+    },
+    {
+     "x": 10000001,
+     "y": 0
+    },
+    {
+     "x": 0,
+     "y": 10
+    }
+   ],
+   "error": "invalid_coordinate"
+  }
+ ],
+ "models": [
+  {
+   "name": "empty",
+   "model": {
+    "schemaVersion": 1,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [],
+    "elements": []
+   },
+   "errors": []
+  },
+  {
+   "name": "valid",
+   "model": {
+    "schemaVersion": 1,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [
+     {
+      "id": "l0",
+      "name": "همکف",
+      "elevationMm": 0
+     }
+    ],
+    "elements": [
+     {
+      "id": "w1",
+      "type": "wall",
+      "levelId": "l0",
+      "locked": false,
+      "approval": "unapproved",
+      "start": {
+       "x": 0,
+       "y": 0
+      },
+      "end": {
+       "x": 3000,
+       "y": 0
+      },
+      "thicknessMm": 200,
+      "heightMm": 3000
+     }
+    ]
+   },
+   "errors": []
+  },
+  {
+   "name": "duplicate_id",
+   "model": {
+    "schemaVersion": 1,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [
+     {
+      "id": "l0",
+      "name": "همکف",
+      "elevationMm": 0
+     }
+    ],
+    "elements": [
+     {
+      "id": "l0",
+      "type": "wall",
+      "levelId": "l0",
+      "locked": false,
+      "approval": "unapproved",
+      "start": {
+       "x": 0,
+       "y": 0
+      },
+      "end": {
+       "x": 3000,
+       "y": 0
+      },
+      "thicknessMm": 200,
+      "heightMm": 3000
+     }
+    ]
+   },
+   "errors": [
+    "duplicate_id"
+   ]
+  },
+  {
+   "name": "unknown_level",
+   "model": {
+    "schemaVersion": 1,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [
+     {
+      "id": "l0",
+      "name": "همکف",
+      "elevationMm": 0
+     }
+    ],
+    "elements": [
+     {
+      "id": "w1",
+      "type": "wall",
+      "levelId": "zz",
+      "locked": false,
+      "approval": "unapproved",
+      "start": {
+       "x": 0,
+       "y": 0
+      },
+      "end": {
+       "x": 3000,
+       "y": 0
+      },
+      "thicknessMm": 200,
+      "heightMm": 3000
+     }
+    ]
+   },
+   "errors": [
+    "unknown_level"
+   ]
+  },
+  {
+   "name": "zero_wall",
+   "model": {
+    "schemaVersion": 1,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [
+     {
+      "id": "l0",
+      "name": "همکف",
+      "elevationMm": 0
+     }
+    ],
+    "elements": [
+     {
+      "id": "w1",
+      "type": "wall",
+      "levelId": "l0",
+      "locked": false,
+      "approval": "unapproved",
+      "start": {
+       "x": 0,
+       "y": 0
+      },
+      "end": {
+       "x": 0,
+       "y": 0
+      },
+      "thicknessMm": 200,
+      "heightMm": 3000
+     }
+    ]
+   },
+   "errors": [
+    "zero_length_wall"
+   ]
+  },
+  {
+   "name": "bad_site",
+   "model": {
+    "schemaVersion": 1,
+    "units": "mm",
+    "site": {
+     "boundary": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 10,
+       "y": 10
+      },
+      {
+       "x": 10,
+       "y": 0
+      },
+      {
+       "x": 0,
+       "y": 10
+      }
+     ],
+     "northAngleDeg": 0
+    },
+    "levels": [],
+    "elements": []
+   },
+   "errors": [
+    "site_self_intersection"
+   ]
+  },
+  {
+   "name": "bad_elevation",
+   "model": {
+    "schemaVersion": 1,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [
+     {
+      "id": "l0",
+      "name": "x",
+      "elevationMm": 20000000
+     }
+    ],
+    "elements": []
+   },
+   "errors": [
+    "invalid_elevation"
+   ]
+  }
+ ]
+}
