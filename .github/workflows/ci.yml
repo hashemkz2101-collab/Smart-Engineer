@@ -20,8 +20,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: scripts/ci-run.sh npm install --no-audit --no-fund
+      - run: scripts/ci-run.sh npm ci --no-audit --no-fund
       - run: scripts/ci-run.sh npm test
+      - name: Generated API types are up to date
+        run: npm run gen:api && git diff --exit-code packages/api-client/src/types.gen.ts
 
   backend:
     name: Backend (Python + PostgreSQL)
@@ -41,7 +43,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: ../../scripts/ci-run.sh pip install -e ".[dev]"
+      - run: ../../scripts/ci-run.sh pip install -c requirements.lock -e ".[dev]"
         working-directory: services/backend
       - run: ../../scripts/ci-run.sh ruff check .
         working-directory: services/backend
@@ -55,7 +57,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: scripts/ci-run.sh npm install --no-audit --no-fund
+      - run: scripts/ci-run.sh npm ci --no-audit --no-fund
       - run: scripts/ci-run.sh npm run build:web
       - run: test -f apps/web/out/index.html
       - uses: actions/upload-artifact@v4
@@ -68,11 +70,55 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: scripts/ci-run.sh npm install --no-audit --no-fund
+      - run: scripts/ci-run.sh npm ci --no-audit --no-fund
       - run: scripts/ci-run.sh npm run build:web
-      - run: scripts/ci-run.sh npm run package -w @smart-engineer/windows
+      - run: scripts/ci-run.sh npm run package -w @smart-engineer/windows -- -- --locked
       - uses: actions/upload-artifact@v4
         with:
           name: windows-installer
           path: apps/windows/src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error
+
+  e2e:
+    name: Browser end-to-end
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: smart_engineer_e2e
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      SE_DATABASE_URL: postgresql+psycopg://postgres:ci-only-password@localhost:5432/smart_engineer_e2e
+      SE_CORS_ORIGINS: http://127.0.0.1:3000
+      NEXT_PUBLIC_API_URL: http://127.0.0.1:8000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: scripts/ci-run.sh npm ci --no-audit --no-fund
+      - run: scripts/ci-run.sh npm run build:web
+      - run: ../../scripts/ci-run.sh pip install -c requirements.lock -e . "playwright>=1.55,<2"
+        working-directory: services/backend
+      - run: scripts/ci-run.sh python -m playwright install --with-deps chromium
+      - run: ../../scripts/ci-run.sh alembic upgrade head
+        working-directory: services/backend
+      - name: Start servers and run the browser test
+        run: |
+          (cd services/backend && nohup uvicorn --factory app.main:create_app --port 8000 > /tmp/api.log 2>&1 &)
+          nohup python -m http.server 3000 --bind 127.0.0.1 -d apps/web/out > /tmp/web.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/health && curl -sf http://127.0.0.1:3000 >/dev/null && break; sleep 1; done
+          scripts/ci-run.sh python tests/e2e/test_web.py /tmp/projects.jpg
+      - name: API log
+        if: failure()
+        run: tail -n 100 /tmp/api.log
+      - name: Screenshot into the log
+        run: |
+          echo "@@BEGIN projects.jpg $(sha256sum /tmp/projects.jpg | cut -d' ' -f1)"
+          gzip -9c /tmp/projects.jpg | base64 -w 200
+          echo "@@END"
