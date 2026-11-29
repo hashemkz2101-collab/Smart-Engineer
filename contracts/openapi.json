@@ -14,6 +14,81 @@
         "title": "AcceptedOut",
         "type": "object"
       },
+      "ArcDrawing": {
+        "additionalProperties": false,
+        "description": "Counter-clockwise from startDeg to endDeg.",
+        "properties": {
+          "center": {
+            "$ref": "#/components/schemas/Point"
+          },
+          "endDeg": {
+            "exclusiveMaximum": 360.0,
+            "minimum": 0.0,
+            "title": "Enddeg",
+            "type": "number"
+          },
+          "id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "layerId": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Layerid",
+            "type": "string"
+          },
+          "levelId": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[^\\x00]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Levelid"
+          },
+          "locked": {
+            "title": "Locked",
+            "type": "boolean"
+          },
+          "radiusMm": {
+            "title": "Radiusmm",
+            "type": "integer"
+          },
+          "startDeg": {
+            "exclusiveMaximum": 360.0,
+            "minimum": 0.0,
+            "title": "Startdeg",
+            "type": "number"
+          },
+          "type": {
+            "const": "arc",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "layerId",
+          "levelId",
+          "locked",
+          "type",
+          "center",
+          "radiusMm",
+          "startDeg",
+          "endDeg"
+        ],
+        "title": "ArcDrawing",
+        "type": "object"
+      },
       "BuildingModel": {
         "additionalProperties": false,
         "properties": {
@@ -21,7 +96,9 @@
             "items": {
               "discriminator": {
                 "mapping": {
+                  "arc": "#/components/schemas/ArcDrawing",
                   "circle": "#/components/schemas/CircleDrawing",
+                  "curve": "#/components/schemas/CurveDrawing",
                   "line": "#/components/schemas/LineDrawing",
                   "polyline": "#/components/schemas/PolylineDrawing"
                 },
@@ -36,6 +113,12 @@
                 },
                 {
                   "$ref": "#/components/schemas/CircleDrawing"
+                },
+                {
+                  "$ref": "#/components/schemas/ArcDrawing"
+                },
+                {
+                  "$ref": "#/components/schemas/CurveDrawing"
                 }
               ]
             },
@@ -68,7 +151,7 @@
             "type": "array"
           },
           "schemaVersion": {
-            "const": 2,
+            "const": 3,
             "title": "Schemaversion",
             "type": "integer"
           },
@@ -151,6 +234,71 @@
           "radiusMm"
         ],
         "title": "CircleDrawing",
+        "type": "object"
+      },
+      "CurveDrawing": {
+        "additionalProperties": false,
+        "properties": {
+          "closed": {
+            "title": "Closed",
+            "type": "boolean"
+          },
+          "id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "layerId": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Layerid",
+            "type": "string"
+          },
+          "levelId": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[^\\x00]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Levelid"
+          },
+          "locked": {
+            "title": "Locked",
+            "type": "boolean"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/Point"
+            },
+            "maxItems": 5000,
+            "title": "Points",
+            "type": "array"
+          },
+          "type": {
+            "const": "curve",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "layerId",
+          "levelId",
+          "locked",
+          "type",
+          "points",
+          "closed"
+        ],
+        "title": "CurveDrawing",
         "type": "object"
       },
       "EmailIn": {

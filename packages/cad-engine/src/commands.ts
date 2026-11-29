@@ -2,18 +2,14 @@ import {
   MAX_DRAWINGS, MAX_LAYERS, drawingError, validatePolygon, GeometryError,
   type BuildingModel, type Drawing, type Layer, type Point,
 } from "@smart-engineer/building-model";
-import { mapPoints } from "./geometry.js";
-
-export type Transform =
-  | { kind: "translate"; dx: number; dy: number }
-  | { kind: "rotate90"; about: Point } // counter-clockwise
-  | { kind: "mirror"; axis: "x" | "y"; at: number }; // axis "x": vertical line x = at
+import { transformDrawing, type Transform } from "./geometry.js";
 
 export type Command =
   | { type: "add"; drawings: Drawing[] }
   | { type: "remove"; ids: string[] }
   | { type: "transform"; ids: string[]; transform: Transform }
   | { type: "copy"; ids: string[]; newIds: string[]; transform: Transform }
+  | { type: "replace"; remove: string[]; add: Drawing[] } // result of trim, fillet and the like
   | { type: "setSite"; boundary: Point[] | null }
   | { type: "addLayer"; layer: Layer }
   | { type: "updateLayer"; id: string; changes: Partial<Omit<Layer, "id">> }
@@ -23,18 +19,6 @@ export type Command =
 export class CadError extends Error {
   readonly code: string;
   constructor(code: string) { super(code); this.name = "CadError"; this.code = code; }
-}
-
-function transformPoint(t: Transform): (p: Point) => Point {
-  // "+ 0" turns -0 into 0
-  if (t.kind === "translate") return (p) => ({ x: p.x + t.dx + 0, y: p.y + t.dy + 0 });
-  if (t.kind === "rotate90") {
-    const { x, y } = t.about;
-    return (p) => ({ x: x - (p.y - y) + 0, y: y + (p.x - x) + 0 });
-  }
-  return t.axis === "x"
-    ? (p) => ({ x: 2 * t.at - p.x + 0, y: p.y })
-    : (p) => ({ x: p.x, y: 2 * t.at - p.y + 0 });
 }
 
 function layerOf(m: BuildingModel, id: string): Layer {
@@ -90,20 +74,25 @@ export function applyCommand(m: BuildingModel, c: Command): BuildingModel {
     }
     case "transform": {
       editable(m, c.ids);
-      const ids = new Set(c.ids), f = transformPoint(c.transform);
-      return { ...m, drawings: m.drawings.map((d) => (ids.has(d.id) ? checked(mapPoints(d, f)) : d)) };
+      const ids = new Set(c.ids), t = c.transform;
+      return { ...m, drawings: m.drawings.map((d) => (ids.has(d.id) ? checked(transformDrawing(d, t)) : d)) };
     }
     case "copy": {
-      const f = transformPoint(c.transform);
       if (c.newIds.length !== c.ids.length) throw new CadError("duplicate_id");
       // copying locked drawings is allowed; the copies start unlocked
       const copies = c.ids.map((id, i) => {
         const source = m.drawings.find((d) => d.id === id);
         if (!source) throw new CadError("unknown_drawing");
-        return { ...mapPoints(source, f), id: c.newIds[i]!, locked: false };
+        return { ...transformDrawing(source, c.transform), id: c.newIds[i]!, locked: false };
       });
       if (copies.length === 0) throw new CadError("nothing_selected");
       return { ...m, drawings: appended(m, copies) };
+    }
+    case "replace": {
+      editable(m, c.remove);
+      const ids = new Set(c.remove);
+      const rest = { ...m, drawings: m.drawings.filter((d) => !ids.has(d.id)) };
+      return { ...m, drawings: appended(rest, c.add) };
     }
     case "setSite": {
       if (c.boundary) {

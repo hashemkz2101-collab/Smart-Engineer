@@ -30,7 +30,12 @@ li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0
 .site { fill: rgba(80, 170, 110, 0.08); stroke: #5fbf83; stroke-width: 2; stroke-dasharray: 8 4; }
 .preview { fill: none; stroke: #4cc2ff; stroke-dasharray: 5 4; }
 .marker { fill: none; stroke: #ffd24c; stroke-width: 1.5; }
-.editor svg text { fill: #e6e9ec; font-size: 12px; }
+.editor .dynamic { position: absolute; z-index: 1; width: 11rem; box-sizing: border-box; direction: rtl;
+  padding: 0.25rem 0.4rem; background: #1b2026ee; border: 1px solid #4cc2ff; border-radius: 6px; }
+.editor .dynamic label { display: grid; grid-template-columns: 4.5rem 1fr; align-items: center; gap: 0.3rem; }
+.editor .dynamic input { padding: 0.1rem 0.3rem; direction: ltr; }
+/* until a field is focused the box follows the cursor and must never swallow a canvas click */
+.editor .dynamic:not(:focus-within) { pointer-events: none; }
 .editor footer input[type="checkbox"], .editor label input[type="checkbox"],
 .editor input[type="radio"] { display: inline; width: auto; margin-inline-end: 0.25rem; }
 .editor label { margin: 0; }

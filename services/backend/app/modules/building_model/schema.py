@@ -1,11 +1,11 @@
-"""Building model schema, version 2. Mirrors packages/building-model/src/model.ts."""
+"""Building model schema, version 3. Mirrors packages/building-model/src/model.ts."""
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from .geometry import MAX_COORD_MM, GeometryError, is_valid_point, validate_polygon
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 DEFAULT_LAYER_ID = "layer-0"
 MAX_LAYERS = 200
 MAX_DRAWINGS = 20_000
@@ -84,13 +84,29 @@ class CircleDrawing(DrawingBase):
     radiusMm: int
 
 
+class ArcDrawing(DrawingBase):
+    """Counter-clockwise from startDeg to endDeg."""
+    type: Literal["arc"]
+    center: Point
+    radiusMm: int
+    startDeg: float = Field(ge=0, lt=360)
+    endDeg: float = Field(ge=0, lt=360)
+
+
+class CurveDrawing(DrawingBase):
+    type: Literal["curve"]
+    points: list[Point] = Field(max_length=MAX_POLYLINE_POINTS)
+    closed: bool
+
+
 Drawing = Annotated[
-    LineDrawing | PolylineDrawing | CircleDrawing, Field(discriminator="type")
+    LineDrawing | PolylineDrawing | CircleDrawing | ArcDrawing | CurveDrawing,
+    Field(discriminator="type"),
 ]
 
 
 class BuildingModel(Strict):
-    schemaVersion: Literal[2]
+    schemaVersion: Literal[3]
     units: Literal["mm"]
     site: Site
     levels: list[Level] = Field(max_length=MAX_LEVELS)
@@ -121,6 +137,8 @@ def upgrade_model(raw: dict) -> dict:
     version = raw.get("schemaVersion")
     if version == SCHEMA_VERSION:
         return raw
+    if version == 2:  # version 3 only added drawing types
+        return {**raw, "schemaVersion": SCHEMA_VERSION}
     if version == 1:
         return {**raw, "schemaVersion": SCHEMA_VERSION,
                 "layers": [default_layer()], "drawings": []}
@@ -130,17 +148,19 @@ def upgrade_model(raw: dict) -> dict:
 def _drawing_error(d) -> str | None:
     if d.type == "line":
         points = [d.start, d.end]
-    elif d.type == "polyline":
+    elif d.type in ("polyline", "curve"):
         points = d.points
     else:
         points = [d.center]
     if not all(is_valid_point((p.x, p.y)) for p in points):
         return "invalid_drawing_coordinate"
-    if d.type == "circle":
+    if d.type in ("circle", "arc"):
         if d.radiusMm <= 0:
             return "degenerate_drawing"
-        return "invalid_drawing_coordinate" if d.radiusMm > MAX_COORD_MM else None
-    closed = d.type == "polyline" and d.closed
+        if d.radiusMm > MAX_COORD_MM:
+            return "invalid_drawing_coordinate"
+        return "degenerate_drawing" if d.type == "arc" and d.startDeg == d.endDeg else None
+    closed = d.type != "line" and d.closed
     if len(points) < (3 if closed else 2):
         return "degenerate_drawing"
     if any(a == b for a, b in zip(points, points[1:])):

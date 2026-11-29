@@ -4,12 +4,24 @@ export type AcceptedOut = {
   status: string;
 };
 
+export type ArcDrawing = {
+  center: Point;
+  endDeg: number;
+  id: string;
+  layerId: string;
+  levelId: string | null;
+  locked: boolean;
+  radiusMm: number;
+  startDeg: number;
+  type: "arc";
+};
+
 export type BuildingModel = {
-  drawings: Array<LineDrawing | PolylineDrawing | CircleDrawing>;
+  drawings: Array<LineDrawing | PolylineDrawing | CircleDrawing | ArcDrawing | CurveDrawing>;
   elements: Array<Wall>;
   layers: Array<Layer>;
   levels: Array<Level>;
-  schemaVersion: 2;
+  schemaVersion: 3;
   site: Site;
   units: "mm";
 };
@@ -22,6 +34,16 @@ export type CircleDrawing = {
   locked: boolean;
   radiusMm: number;
   type: "circle";
+};
+
+export type CurveDrawing = {
+  closed: boolean;
+  id: string;
+  layerId: string;
+  levelId: string | null;
+  locked: boolean;
+  points: Array<Point>;
+  type: "curve";
 };
 
 export type EmailIn = {

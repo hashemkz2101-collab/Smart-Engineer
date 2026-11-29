@@ -1,27 +1,56 @@
-import type { ToolName, SnapKind } from "@smart-engineer/cad-engine";
+import { normaliseNumberText, type Field, type ToolName, type SnapKind } from "@smart-engineer/cad-engine";
 
-export const TOOLS: [ToolName, string][] = [
-  ["select", "انتخاب"], ["pan", "جابه‌جایی نما"], ["line", "خط"], ["polyline", "چندخطی"],
-  ["rectangle", "مستطیل"], ["circle", "دایره"], ["site", "زمین"], ["move", "انتقال"], ["copy", "کپی"],
+export const TOOL_GROUPS: [string, [ToolName, string][]][] = [
+  ["ابزارها", [
+    ["select", "انتخاب"], ["pan", "جابه‌جایی نما"], ["line", "خط"], ["polyline", "چندخطی"],
+    ["rectangle", "مستطیل"], ["circle", "دایره"], ["arc", "کمان سه‌نقطه"], ["arcCenter", "کمان از مرکز"],
+    ["curve", "منحنی"], ["site", "زمین"],
+  ]],
+  ["اصلاح", [
+    ["move", "انتقال"], ["copy", "کپی"], ["rotate", "چرخش"], ["scale", "مقیاس"], ["offset", "آفست"],
+    ["trim", "برش"], ["extend", "امتداد"], ["fillet", "گرد کردن گوشه"], ["chamfer", "پخ"],
+  ]],
 ];
 
 export const HINTS: Record<ToolName, string> = {
   select: "روی یک جزء کلیک کنید. با Shift چند جزء انتخاب می‌شود.",
   pan: "برای جابه‌جایی نما بکشید.",
-  line: "نقطه شروع و پایان را مشخص کنید. Esc برای پایان.",
+  line: "نقطه شروع و پایان را مشخص کنید یا طول و زاویه را تایپ کنید (Tab بین کادرها). Esc برای پایان.",
   polyline: "نقاط را مشخص کنید. Enter برای پایان، کلیک روی نقطه اول برای بستن.",
-  rectangle: "دو گوشه روبه‌رو را مشخص کنید.",
-  circle: "مرکز و سپس نقطه‌ای روی دایره (یا شعاع) را بدهید.",
+  rectangle: "گوشه اول را بدهید، سپس گوشه دوم یا عرض و ارتفاع.",
+  circle: "مرکز را بدهید، سپس نقطه‌ای روی دایره یا شعاع / قطر.",
+  arc: "نقطه شروع، نقطه‌ای روی کمان و نقطه پایان را بدهید.",
+  arcCenter: "مرکز، نقطه شروع (یا شعاع و زاویه) و پایان (یا زاویه کمان؛ منفی یعنی ساعتگرد).",
+  curve: "نقاط منحنی را بدهید. Enter برای پایان، کلیک روی نقطه اول برای بستن.",
   site: "رأس‌های زمین را به ترتیب بدهید و Enter بزنید.",
-  move: "نقطه مبنا و مقصد را مشخص کنید.",
-  copy: "نقطه مبنا و مقصد را مشخص کنید.",
+  move: "اجزا را انتخاب کنید؛ نقطه مبنا و مقصد را مشخص کنید.",
+  copy: "اجزا را انتخاب کنید؛ نقطه مبنا و مقصد را مشخص کنید.",
+  rotate: "اجزا را انتخاب کنید؛ مرکز چرخش را بدهید و زاویه را تایپ کنید (یا نقطه مرجع و جهت جدید).",
+  scale: "اجزا را انتخاب کنید؛ نقطه مبنا را بدهید و ضریب را تایپ کنید (یا نقطه مرجع و فاصله جدید).",
+  offset: "فاصله را وارد کنید، روی جزء و سپس در سمت مورد نظر کلیک کنید.",
+  trim: "روی قسمتی که باید حذف شود کلیک کنید.",
+  extend: "نزدیک سری که باید امتداد یابد کلیک کنید.",
+  fillet: "شعاع را وارد کنید و روی بخشِ باقی‌ماندنیِ دو ضلع کلیک کنید.",
+  chamfer: "دو فاصله پخ را وارد کنید و روی بخشِ باقی‌ماندنیِ دو ضلع کلیک کنید.",
+};
+
+export const FIELD_LABELS: Record<Field | Param, string> = {
+  x: "X", y: "Y", length: "طول", angle: "زاویه", width: "عرض", height: "ارتفاع", radius: "شعاع",
+  diameter: "قطر", sweep: "زاویه کمان", factor: "ضریب",
+  distance: "فاصله", filletRadius: "شعاع گوشه", chamferFirst: "فاصله اول", chamferSecond: "فاصله دوم",
+};
+
+/** Values of the object tools; they stay until the user changes them. */
+export type Param = "distance" | "filletRadius" | "chamferFirst" | "chamferSecond";
+export const TOOL_PARAMS: Partial<Record<ToolName, Param[]>> = {
+  offset: ["distance"], fillet: ["filletRadius"], chamfer: ["chamferFirst", "chamferSecond"],
 };
 
 export const SNAP_LABELS: Record<SnapKind, string> = {
   endpoint: "سر خط", midpoint: "وسط", center: "مرکز", quadrant: "ربع دایره", grid: "شبکه", free: "",
 };
 
-export const DRAWING_LABELS = { line: "خط", polyline: "چندخطی", circle: "دایره" } as const;
+export const DRAWING_LABELS = { line: "خط", polyline: "چندخطی", circle: "دایره", arc: "کمان", curve: "منحنی" } as const;
 
 const ERRORS: Record<string, string> = {
   nothing_selected: "ابتدا اجزا را انتخاب کنید.",
@@ -36,7 +65,24 @@ const ERRORS: Record<string, string> = {
   site_duplicate_point: "رأس تکراری در مرز زمین وجود دارد.",
   site_invalid_coordinate: "مختصات زمین خارج از محدوده است.",
   too_many_drawings: "تعداد اجزا از حد مجاز بیشتر است.",
+  unknown_drawing: "جزء مورد نظر دیگر وجود ندارد.",
+  unsupported_object: "این ابزار روی این نوع جزء کار نمی‌کند.",
+  no_intersection: "مرز متقاطعی پیدا نشد.",
+  invalid_distance: "مقدار فاصله یا شعاع نامعتبر است.",
+  offset_too_large: "فاصله آفست برای این شکل زیاد است.",
+  pick_a_side: "روی یکی از دو سمت جزء کلیک کنید.",
+  pick_two_edges: "دو ضلع متفاوت را انتخاب کنید.",
+  explode_needed: "فقط بین دو خط، یا دو ضلع مجاور یک چندخطی ممکن است.",
+  parallel_lines: "دو ضلع موازی هستند.",
+  corner_too_large: "اندازه برای این گوشه زیاد است.",
+  edges_not_adjacent: "دو ضلع باید مجاور باشند.",
 };
 export const errorText = (code: string) => ERRORS[code] ?? `عملیات انجام نشد (${code})`;
+
+/** A tool distance typed in metres (zero allowed), in millimetres. */
+export function parameterMm(text: string): number | null {
+  const clean = normaliseNumberText(text);
+  return /^(\d+(\.\d*)?|\.\d+)$/.test(clean) ? Math.round(Number(clean) * 1000) : null;
+}
 
 export const metres = (mm: number, digits = 3) => (mm / 1000).toFixed(digits);

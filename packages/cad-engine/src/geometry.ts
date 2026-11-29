@@ -1,35 +1,16 @@
 import type { BuildingModel, Drawing, Point } from "@smart-engineer/building-model";
+import {
+  angleOf, distance, distanceToPrimitive, normaliseDeg, polar, primitives, roundPoint, sampleCurve,
+  sweepDeg,
+} from "./primitives.js";
 import type { Bounds } from "./view.js";
-
-export const distance = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y);
-export const samePoint = (a: Point, b: Point) => a.x === b.x && a.y === b.y;
-/** Rounds to whole millimetres and never yields -0. */
-export const roundPoint = (p: Point): Point => ({ x: Math.round(p.x) || 0, y: Math.round(p.y) || 0 });
-
-export function segments(d: Drawing): [Point, Point][] {
-  if (d.type === "circle") return [];
-  if (d.type === "line") return [[d.start, d.end]];
-  const out: [Point, Point][] = [];
-  for (let i = 1; i < d.points.length; i++) out.push([d.points[i - 1]!, d.points[i]!]);
-  if (d.closed && d.points.length > 2) out.push([d.points[d.points.length - 1]!, d.points[0]!]);
-  return out;
-}
 
 export function ringSegments(ring: Point[]): [Point, Point][] {
   return ring.map((p, i) => [p, ring[(i + 1) % ring.length]!]);
 }
 
-export function distanceToSegment(p: Point, a: Point, b: Point): number {
-  const dx = b.x - a.x, dy = b.y - a.y;
-  const len2 = dx * dx + dy * dy;
-  const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2));
-  return distance(p, { x: a.x + t * dx, y: a.y + t * dy });
-}
-
-export function distanceToDrawing(p: Point, d: Drawing): number {
-  if (d.type === "circle") return Math.abs(distance(p, d.center) - d.radiusMm);
-  return Math.min(...segments(d).map(([a, b]) => distanceToSegment(p, a, b)));
-}
+export const distanceToDrawing = (p: Point, d: Drawing) =>
+  Math.min(...primitives(d).map((q) => distanceToPrimitive(p, q)));
 
 export function isVisible(m: BuildingModel, d: Drawing): boolean {
   return m.layers.some((l) => l.id === d.layerId && l.visible);
@@ -46,15 +27,24 @@ export function pick(m: BuildingModel, p: Point, toleranceMm: number): Drawing |
   return best;
 }
 
-export function boundsOf(drawings: Drawing[], extra: Point[] = []): Bounds | null {
-  const points = [...extra];
-  for (const d of drawings) {
-    if (d.type === "circle") {
-      points.push({ x: d.center.x - d.radiusMm, y: d.center.y - d.radiusMm },
-        { x: d.center.x + d.radiusMm, y: d.center.y + d.radiusMm });
-    } else if (d.type === "line") points.push(d.start, d.end);
-    else points.push(...d.points);
+function extentPoints(d: Drawing): Point[] {
+  switch (d.type) {
+    case "line": return [d.start, d.end];
+    case "polyline": return d.points;
+    case "curve": return sampleCurve(d.points, d.closed);
+    case "circle": return [{ x: d.center.x - d.radiusMm, y: d.center.y - d.radiusMm },
+      { x: d.center.x + d.radiusMm, y: d.center.y + d.radiusMm }];
+    case "arc": {
+      const sweep = sweepDeg(d.startDeg, d.endDeg);
+      const angles = [d.startDeg, d.endDeg,
+        ...[0, 90, 180, 270].filter((a) => sweepDeg(d.startDeg, a) <= sweep)];
+      return angles.map((a) => polar(d.center, d.radiusMm, a));
+    }
   }
+}
+
+export function boundsOf(drawings: Drawing[], extra: Point[] = []): Bounds | null {
+  const points = [...extra, ...drawings.flatMap(extentPoints)];
   if (points.length === 0) return null;
   const b = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
   for (const p of points) {
@@ -64,8 +54,64 @@ export function boundsOf(drawings: Drawing[], extra: Point[] = []): Bounds | nul
   return b;
 }
 
-export function mapPoints(d: Drawing, f: (p: Point) => Point): Drawing {
-  if (d.type === "circle") return { ...d, center: f(d.center) };
-  if (d.type === "line") return { ...d, start: f(d.start), end: f(d.end) };
-  return { ...d, points: d.points.map(f) };
+export function drawingLength(d: Drawing): number {
+  return primitives(d).reduce((sum, p) =>
+    sum + (p.kind === "segment" ? distance(p.a, p.b) : (Math.PI * p.r * p.sweep) / 180), 0);
 }
+
+export type Transform =
+  | { kind: "translate"; dx: number; dy: number }
+  | { kind: "rotate"; about: Point; deg: number } // counter-clockwise
+  | { kind: "scale"; about: Point; factor: number }
+  | { kind: "mirror"; axis: "x" | "y"; at: number }; // axis "x": vertical line x = at
+
+export function transformPoint(t: Transform): (p: Point) => Point {
+  if (t.kind === "translate") return (p) => roundPoint({ x: p.x + t.dx, y: p.y + t.dy });
+  if (t.kind === "mirror") {
+    return t.axis === "x"
+      ? (p) => roundPoint({ x: 2 * t.at - p.x, y: p.y })
+      : (p) => roundPoint({ x: p.x, y: 2 * t.at - p.y });
+  }
+  const { x, y } = t.about;
+  if (t.kind === "scale") {
+    return (p) => roundPoint({ x: x + (p.x - x) * t.factor, y: y + (p.y - y) * t.factor });
+  }
+  const deg = normaliseDeg(t.deg);
+  // quarter turns are exact
+  const quarter = deg % 90 === 0 ? deg / 90 : null;
+  const cos = quarter === null ? Math.cos((deg * Math.PI) / 180) : [1, 0, -1, 0][quarter]!;
+  const sin = quarter === null ? Math.sin((deg * Math.PI) / 180) : [0, 1, 0, -1][quarter]!;
+  return (p) => roundPoint({
+    x: x + (p.x - x) * cos - (p.y - y) * sin,
+    y: y + (p.x - x) * sin + (p.y - y) * cos,
+  });
+}
+
+export function transformDrawing(d: Drawing, t: Transform): Drawing {
+  const f = transformPoint(t);
+  switch (d.type) {
+    case "line": return { ...d, start: f(d.start), end: f(d.end) };
+    case "polyline":
+    case "curve": return { ...d, points: d.points.map(f) };
+    case "circle":
+    case "arc": {
+      const radiusMm = t.kind === "scale" ? Math.round(d.radiusMm * Math.abs(t.factor)) : d.radiusMm;
+      if (d.type === "circle") return { ...d, center: f(d.center), radiusMm };
+      let { startDeg, endDeg } = d;
+      if (t.kind === "rotate") {
+        startDeg = normaliseDeg(startDeg + t.deg);
+        endDeg = normaliseDeg(endDeg + t.deg);
+      } else if (t.kind === "mirror") {
+        // mirroring reverses the direction, so the ends swap
+        const half = t.axis === "x" ? 180 : 0;
+        [startDeg, endDeg] = [normaliseDeg(half - d.endDeg), normaliseDeg(half - d.startDeg)];
+      } else if (t.kind === "scale" && t.factor < 0) {
+        startDeg = normaliseDeg(startDeg + 180);
+        endDeg = normaliseDeg(endDeg + 180);
+      }
+      return { ...d, center: f(d.center), radiusMm, startDeg, endDeg };
+    }
+  }
+}
+
+export { angleOf };

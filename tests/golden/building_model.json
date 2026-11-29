@@ -328,7 +328,7 @@
   {
    "name": "empty",
    "model": {
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -352,7 +352,7 @@
   {
    "name": "valid",
    "model": {
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -400,7 +400,7 @@
   {
    "name": "duplicate_id",
    "model": {
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -450,7 +450,7 @@
   {
    "name": "unknown_level",
    "model": {
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -500,7 +500,7 @@
   {
    "name": "zero_wall",
    "model": {
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -550,7 +550,7 @@
   {
    "name": "bad_site",
    "model": {
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "units": "mm",
     "site": {
      "boundary": [
@@ -593,7 +593,7 @@
   {
    "name": "bad_elevation",
    "model": {
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -625,7 +625,7 @@
   {
    "name": "all_drawings",
    "model": {
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -723,7 +723,7 @@
   {
    "name": "unknown_layer",
    "model": {
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -789,7 +789,7 @@
   {
    "name": "unknown_drawing_level",
    "model": {
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -855,7 +855,7 @@
   {
    "name": "zero_line",
    "model": {
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -921,7 +921,7 @@
   {
    "name": "short_closed_polyline",
    "model": {
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -990,7 +990,7 @@
   {
    "name": "repeated_closing_point",
    "model": {
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1067,7 +1067,7 @@
   {
    "name": "zero_radius",
    "model": {
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1130,7 +1130,7 @@
   {
    "name": "far_circle",
    "model": {
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1193,7 +1193,7 @@
   {
    "name": "no_layers",
    "model": {
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1235,7 +1235,7 @@
   {
    "name": "duplicate_drawing_id",
    "model": {
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1297,6 +1297,286 @@
    "errors": [
     "duplicate_id"
    ]
+  },
+  {
+   "name": "arc_and_curve",
+   "model": {
+    "schemaVersion": 3,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [
+     {
+      "id": "l0",
+      "name": "همکف",
+      "elevationMm": 0
+     }
+    ],
+    "elements": [
+     {
+      "id": "w1",
+      "type": "wall",
+      "levelId": "l0",
+      "locked": false,
+      "approval": "unapproved",
+      "start": {
+       "x": 0,
+       "y": 0
+      },
+      "end": {
+       "x": 3000,
+       "y": 0
+      },
+      "thicknessMm": 200,
+      "heightMm": 3000
+     }
+    ],
+    "layers": [
+     {
+      "id": "layer-0",
+      "name": "لایه پایه",
+      "color": "#e6e9ec",
+      "visible": true,
+      "locked": false
+     }
+    ],
+    "drawings": [
+     {
+      "id": "d1",
+      "layerId": "layer-0",
+      "levelId": null,
+      "locked": false,
+      "type": "arc",
+      "center": {
+       "x": 0,
+       "y": 0
+      },
+      "radiusMm": 500,
+      "startDeg": 0,
+      "endDeg": 90.5
+     },
+     {
+      "id": "d2",
+      "layerId": "layer-0",
+      "levelId": null,
+      "locked": false,
+      "type": "curve",
+      "points": [
+       {
+        "x": 0,
+        "y": 0
+       },
+       {
+        "x": 100,
+        "y": 100
+       },
+       {
+        "x": 200,
+        "y": 0
+       }
+      ],
+      "closed": false
+     }
+    ]
+   },
+   "errors": []
+  },
+  {
+   "name": "arc_without_sweep",
+   "model": {
+    "schemaVersion": 3,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [
+     {
+      "id": "l0",
+      "name": "همکف",
+      "elevationMm": 0
+     }
+    ],
+    "elements": [
+     {
+      "id": "w1",
+      "type": "wall",
+      "levelId": "l0",
+      "locked": false,
+      "approval": "unapproved",
+      "start": {
+       "x": 0,
+       "y": 0
+      },
+      "end": {
+       "x": 3000,
+       "y": 0
+      },
+      "thicknessMm": 200,
+      "heightMm": 3000
+     }
+    ],
+    "layers": [
+     {
+      "id": "layer-0",
+      "name": "لایه پایه",
+      "color": "#e6e9ec",
+      "visible": true,
+      "locked": false
+     }
+    ],
+    "drawings": [
+     {
+      "id": "d1",
+      "layerId": "layer-0",
+      "levelId": null,
+      "locked": false,
+      "type": "arc",
+      "center": {
+       "x": 0,
+       "y": 0
+      },
+      "radiusMm": 500,
+      "startDeg": 0,
+      "endDeg": 0
+     }
+    ]
+   },
+   "errors": [
+    "degenerate_drawing"
+   ]
+  },
+  {
+   "name": "arc_zero_radius",
+   "model": {
+    "schemaVersion": 3,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [
+     {
+      "id": "l0",
+      "name": "همکف",
+      "elevationMm": 0
+     }
+    ],
+    "elements": [
+     {
+      "id": "w1",
+      "type": "wall",
+      "levelId": "l0",
+      "locked": false,
+      "approval": "unapproved",
+      "start": {
+       "x": 0,
+       "y": 0
+      },
+      "end": {
+       "x": 3000,
+       "y": 0
+      },
+      "thicknessMm": 200,
+      "heightMm": 3000
+     }
+    ],
+    "layers": [
+     {
+      "id": "layer-0",
+      "name": "لایه پایه",
+      "color": "#e6e9ec",
+      "visible": true,
+      "locked": false
+     }
+    ],
+    "drawings": [
+     {
+      "id": "d1",
+      "layerId": "layer-0",
+      "levelId": null,
+      "locked": false,
+      "type": "arc",
+      "center": {
+       "x": 0,
+       "y": 0
+      },
+      "radiusMm": 0,
+      "startDeg": 0,
+      "endDeg": 90.5
+     }
+    ]
+   },
+   "errors": [
+    "degenerate_drawing"
+   ]
+  },
+  {
+   "name": "short_curve",
+   "model": {
+    "schemaVersion": 3,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [
+     {
+      "id": "l0",
+      "name": "همکف",
+      "elevationMm": 0
+     }
+    ],
+    "elements": [
+     {
+      "id": "w1",
+      "type": "wall",
+      "levelId": "l0",
+      "locked": false,
+      "approval": "unapproved",
+      "start": {
+       "x": 0,
+       "y": 0
+      },
+      "end": {
+       "x": 3000,
+       "y": 0
+      },
+      "thicknessMm": 200,
+      "heightMm": 3000
+     }
+    ],
+    "layers": [
+     {
+      "id": "layer-0",
+      "name": "لایه پایه",
+      "color": "#e6e9ec",
+      "visible": true,
+      "locked": false
+     }
+    ],
+    "drawings": [
+     {
+      "id": "d1",
+      "layerId": "layer-0",
+      "levelId": null,
+      "locked": false,
+      "type": "curve",
+      "points": [
+       {
+        "x": 0,
+        "y": 0
+       }
+      ],
+      "closed": false
+     }
+    ]
+   },
+   "errors": [
+    "degenerate_drawing"
+   ]
   }
  ],
  "upgrades": [
@@ -1313,7 +1593,7 @@
     "elements": []
    },
    "to": {
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1370,7 +1650,7 @@
     ]
    },
    "to": {
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1412,6 +1692,197 @@
      }
     ],
     "drawings": []
+   }
+  },
+  {
+   "name": "drawings_v2",
+   "from": {
+    "schemaVersion": 2,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [
+     {
+      "id": "l0",
+      "name": "همکف",
+      "elevationMm": 0
+     }
+    ],
+    "elements": [
+     {
+      "id": "w1",
+      "type": "wall",
+      "levelId": "l0",
+      "locked": false,
+      "approval": "unapproved",
+      "start": {
+       "x": 0,
+       "y": 0
+      },
+      "end": {
+       "x": 3000,
+       "y": 0
+      },
+      "thicknessMm": 200,
+      "heightMm": 3000
+     }
+    ],
+    "layers": [
+     {
+      "id": "layer-0",
+      "name": "لایه پایه",
+      "color": "#e6e9ec",
+      "visible": true,
+      "locked": false
+     }
+    ],
+    "drawings": [
+     {
+      "id": "d1",
+      "layerId": "layer-0",
+      "levelId": null,
+      "locked": false,
+      "type": "line",
+      "start": {
+       "x": 0,
+       "y": 0
+      },
+      "end": {
+       "x": 1000,
+       "y": 0
+      }
+     },
+     {
+      "id": "d2",
+      "layerId": "layer-0",
+      "levelId": null,
+      "locked": false,
+      "type": "polyline",
+      "points": [
+       {
+        "x": 0,
+        "y": 0
+       },
+       {
+        "x": 1,
+        "y": 0
+       },
+       {
+        "x": 1,
+        "y": 1
+       }
+      ],
+      "closed": true
+     },
+     {
+      "id": "d3",
+      "layerId": "layer-0",
+      "levelId": "l0",
+      "locked": false,
+      "type": "circle",
+      "center": {
+       "x": 5,
+       "y": 5
+      },
+      "radiusMm": 10
+     }
+    ]
+   },
+   "to": {
+    "schemaVersion": 3,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [
+     {
+      "id": "l0",
+      "name": "همکف",
+      "elevationMm": 0
+     }
+    ],
+    "elements": [
+     {
+      "id": "w1",
+      "type": "wall",
+      "levelId": "l0",
+      "locked": false,
+      "approval": "unapproved",
+      "start": {
+       "x": 0,
+       "y": 0
+      },
+      "end": {
+       "x": 3000,
+       "y": 0
+      },
+      "thicknessMm": 200,
+      "heightMm": 3000
+     }
+    ],
+    "layers": [
+     {
+      "id": "layer-0",
+      "name": "لایه پایه",
+      "color": "#e6e9ec",
+      "visible": true,
+      "locked": false
+     }
+    ],
+    "drawings": [
+     {
+      "id": "d1",
+      "layerId": "layer-0",
+      "levelId": null,
+      "locked": false,
+      "type": "line",
+      "start": {
+       "x": 0,
+       "y": 0
+      },
+      "end": {
+       "x": 1000,
+       "y": 0
+      }
+     },
+     {
+      "id": "d2",
+      "layerId": "layer-0",
+      "levelId": null,
+      "locked": false,
+      "type": "polyline",
+      "points": [
+       {
+        "x": 0,
+        "y": 0
+       },
+       {
+        "x": 1,
+        "y": 0
+       },
+       {
+        "x": 1,
+        "y": 1
+       }
+      ],
+      "closed": true
+     },
+     {
+      "id": "d3",
+      "layerId": "layer-0",
+      "levelId": "l0",
+      "locked": false,
+      "type": "circle",
+      "center": {
+       "x": 5,
+       "y": 5
+      },
+      "radiusMm": 10
+     }
+    ]
    }
   }
  ]

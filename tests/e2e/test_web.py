@@ -23,6 +23,119 @@ def type_points(page, *values):
         field.press("Enter")
 
 
+def screen_mapping(page):
+    """World metres to page pixels, read from the coordinate display (snapping must be off)."""
+    box = page.get_by_test_id("canvas").bounding_box()
+    readout = page.locator(".editor footer span[dir=ltr]").first
+
+    def probe(dx, dy):
+        page.mouse.move(box["x"] + dx, box["y"] + dy)
+        page.wait_for_timeout(200)
+        words = readout.inner_text().split()
+        return box["x"] + dx, box["y"] + dy, float(words[1]), float(words[3])
+
+    px1, py1, x1, y1 = probe(100, 100)
+    px2, _, x2, _ = probe(500, 400)
+    k = (px2 - px1) / (x2 - x1)
+    return lambda x, y: (px1 + (x - x1) * k, py1 - (y - y1) * k)
+
+
+def cad_tools(page, screenshot: str) -> None:
+    count = lambda n: expect(page.get_by_text(f"اجزا: {n} —")).to_be_visible()  # noqa: E731
+    dynamic = page.get_by_test_id("dynamic")
+
+    def enter(*values):
+        """Types into the box next to the cursor, Tab between fields."""
+        for i, value in enumerate(values):
+            if i:
+                page.keyboard.press("Tab")
+            page.keyboard.type(value)
+        page.keyboard.press("Enter")
+
+    page.get_by_label("چسبیدن به اجزا").uncheck()
+    page.get_by_label("شبکه", exact=True).uncheck()
+    box = page.get_by_test_id("canvas").bounding_box()
+    middle = (box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    # exact line lengths and angles typed next to the cursor
+    button(page, "خط").click()
+    page.mouse.move(*middle)
+    expect(dynamic).to_be_visible()
+    enter("20", "0")
+    expect(dynamic.get_by_label("طول")).to_be_visible()
+    enter("4", "0")
+    enter("3", "90")
+    count(5)
+    page.keyboard.press("Escape")
+    for first, second in (("20,5", "26,5"), ("23,4", "23,6")):
+        button(page, "خط").click()
+        type_points(page, first, second)
+    count(7)
+    button(page, "کمان سه‌نقطه").click()
+    type_points(page, "28,8", "29,9", "30,8")
+    count(8)
+    button(page, "منحنی").click()
+    type_points(page, "20,8", "22,9", "24,8")
+    button(page, "اتمام").click()
+    count(9)
+    button(page, "نمایش کل").click()
+    button(page, "کوچک‌نمایی").click()
+    at = screen_mapping(page)
+    # rectangle from typed width and height; the cursor gives the direction
+    button(page, "مستطیل").click()
+    page.mouse.move(*at(29.5, 4.5))
+    enter("27", "3")
+    enter("2", "1")
+    count(10)
+    button(page, "انتخاب").click()
+    page.mouse.click(*at(28, 3))
+    expect(page.get_by_text("2.00 m²", exact=True)).to_be_visible()
+    button(page, "برش").click()
+    page.mouse.click(*at(25, 5))
+    count(10)
+    button(page, "انتخاب").click()
+    page.mouse.click(*at(21, 5))
+    expect(page.get_by_text("3.000 m", exact=True)).to_be_visible()
+    button(page, "آفست").click()
+    page.mouse.move(*at(21, 5))
+    enter("1")
+    page.mouse.click(*at(21, 5))
+    page.mouse.click(*at(21, 6))
+    count(11)
+    button(page, "گرد کردن گوشه").click()
+    page.mouse.move(*at(21, 0))
+    enter("1")
+    page.mouse.click(*at(21, 0))
+    page.mouse.click(*at(24, 2))
+    count(12)
+    button(page, "انتخاب").click()
+    page.mouse.click(*at(23.707, 0.293))
+    expect(page.get_by_text("1.571 m")).to_be_visible()
+    # rotate and scale the offset line by typed values
+    page.mouse.click(*at(21.5, 6))
+    button(page, "چرخش").click()
+    page.mouse.click(*at(20, 6))
+    page.mouse.move(*at(22, 7))
+    enter("90")
+    button(page, "مقیاس").click()
+    page.mouse.click(*at(20, 6))
+    page.mouse.move(*at(22, 7))
+    enter("2")
+    button(page, "انتخاب").click()
+    page.mouse.click(*at(20, 10.5))
+    expect(page.get_by_text("6.000 m", exact=True)).to_be_visible()
+    button(page, "ذخیره").click()
+    expect(page.get_by_test_id("save-state")).to_contain_text("نسخه 3 — بدون تغییر")
+    # picture of the box and the preview while drawing
+    button(page, "خط").click()
+    page.mouse.click(*at(14, 4))
+    page.mouse.move(*at(18, 7))
+    page.keyboard.type("4.5")
+    page.keyboard.press("Tab")
+    page.keyboard.type("35")
+    expect(dynamic.get_by_label("زاویه")).to_have_value("35")
+    page.screenshot(path=screenshot, type="jpeg", quality=60)
+
+
 def draw_and_save(page, screenshot: str) -> None:
     page.set_viewport_size({"width": 1280, "height": 800})
     open_editor(page)
@@ -59,11 +172,14 @@ def draw_and_save(page, screenshot: str) -> None:
     count(3)
     button(page, "ذخیره").click()
     expect(page.get_by_test_id("save-state")).to_contain_text("نسخه 2 — بدون تغییر")
-    page.screenshot(path=screenshot, type="jpeg", quality=60)
     page.reload()
     open_editor(page)
     count(3)
     expect(page.get_by_text("120.00 m²")).to_be_visible()
+    cad_tools(page, screenshot)
+    page.reload()  # arcs and curves survive the round trip through the server
+    open_editor(page)
+    count(12)
     button(page, "بستن پروژه").click()
 
 
