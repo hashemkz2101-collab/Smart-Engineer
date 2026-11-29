@@ -1,5 +1,5 @@
 import re
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -36,9 +36,28 @@ class EmailIn(BaseModel):
         return v
 
 
+NO_NUL = r"^[^\x00]*$"  # PostgreSQL cannot store NUL characters in text
+
+
+class ProfileOut(BaseModel):
+    id: str
+    email: str
+    display_name: str
+
+
+class SessionOut(BaseModel):
+    access_token: str
+    token_type: str
+    expires_at: datetime
+
+
+class AcceptedOut(BaseModel):
+    status: str
+
+
 class RegisterIn(EmailIn):
     password: str = Field(min_length=10, max_length=200)
-    display_name: str = Field(min_length=1, max_length=100)
+    display_name: str = Field(min_length=1, max_length=100, pattern=NO_NUL)
 
 
 class LoginIn(EmailIn):
@@ -51,7 +70,7 @@ class ResetIn(BaseModel):
 
 
 class ProfileIn(BaseModel):
-    display_name: str = Field(min_length=1, max_length=100)
+    display_name: str = Field(min_length=1, max_length=100, pattern=NO_NUL)
 
 
 def _profile(u: User) -> dict:
@@ -81,7 +100,7 @@ def current_user(token: UserToken = Depends(current_token), db: Session = Depend
     return db.get(User, token.user_id)
 
 
-@router.post("/register", status_code=201)
+@router.post("/register", status_code=201, response_model=ProfileOut)
 def register(body: RegisterIn, db: Session = Depends(get_db)):
     user = User(email=body.email, display_name=body.display_name,
                 password_hash=hash_password(body.password))
@@ -93,7 +112,7 @@ def register(body: RegisterIn, db: Session = Depends(get_db)):
     return _profile(user)
 
 
-@router.post("/login")
+@router.post("/login", response_model=SessionOut)
 def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
     _limit(db, body.email, "login", LOGIN_LIMIT, LOGIN_WINDOW)
     user = db.scalar(select(User).where(User.email == body.email))
@@ -119,19 +138,19 @@ def logout(token: UserToken = Depends(current_token), db: Session = Depends(get_
     return Response(status_code=204)
 
 
-@router.get("/me")
+@router.get("/me", response_model=ProfileOut)
 def me(user: User = Depends(current_user)):
     return _profile(user)
 
 
-@router.patch("/me")
+@router.patch("/me", response_model=ProfileOut)
 def update_me(body: ProfileIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     user.display_name = body.display_name
     db.commit()
     return _profile(user)
 
 
-@router.post("/password-reset/request", status_code=202)
+@router.post("/password-reset/request", status_code=202, response_model=AcceptedOut)
 def request_reset(body: EmailIn, request: Request, tasks: BackgroundTasks,
                   db: Session = Depends(get_db)):
     mailer = request.app.state.mailer
