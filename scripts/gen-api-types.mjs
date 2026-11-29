@@ -9,7 +9,8 @@ function type(s) {
   if (s.$ref) return name(s.$ref.split("/").pop());
   if (s.const !== undefined) return JSON.stringify(s.const);
   if (s.enum) return s.enum.map((v) => JSON.stringify(v)).join(" | ");
-  if (s.anyOf) return s.anyOf.map(type).join(" | ");
+  const union = s.anyOf ?? s.oneOf;
+  if (union) return union.map(type).join(" | ");
   switch (s.type) {
     case "string": return "string";
     case "integer": case "number": return "number";

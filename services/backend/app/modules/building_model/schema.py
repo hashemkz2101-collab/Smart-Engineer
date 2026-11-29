@@ -1,11 +1,15 @@
-"""Building model schema, version 1. Mirrors packages/building-model/src/model.ts."""
+"""Building model schema, version 2. Mirrors packages/building-model/src/model.ts."""
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from .geometry import MAX_COORD_MM, GeometryError, is_valid_point, validate_polygon
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+DEFAULT_LAYER_ID = "layer-0"
+MAX_LAYERS = 200
+MAX_DRAWINGS = 20_000
+MAX_POLYLINE_POINTS = 5000
 MAX_LEVELS = 200
 MAX_ELEMENTS = 20_000
 MAX_VERTICES_INPUT = 1000
@@ -47,12 +51,52 @@ class Wall(Strict):
     heightMm: int = Field(gt=0, le=MAX_COORD_MM)
 
 
+class Layer(Strict):
+    id: Id
+    name: str = Field(max_length=200, pattern=NO_NUL)
+    color: str = Field(pattern=r"^#[0-9a-fA-F]{6}$")
+    visible: bool
+    locked: bool
+
+
+class DrawingBase(Strict):
+    id: Id
+    layerId: Id
+    levelId: Id | None
+    locked: bool
+
+
+class LineDrawing(DrawingBase):
+    type: Literal["line"]
+    start: Point
+    end: Point
+
+
+class PolylineDrawing(DrawingBase):
+    type: Literal["polyline"]
+    points: list[Point] = Field(max_length=MAX_POLYLINE_POINTS)
+    closed: bool
+
+
+class CircleDrawing(DrawingBase):
+    type: Literal["circle"]
+    center: Point
+    radiusMm: int
+
+
+Drawing = Annotated[
+    LineDrawing | PolylineDrawing | CircleDrawing, Field(discriminator="type")
+]
+
+
 class BuildingModel(Strict):
-    schemaVersion: Literal[1]
+    schemaVersion: Literal[2]
     units: Literal["mm"]
     site: Site
     levels: list[Level] = Field(max_length=MAX_LEVELS)
     elements: list[Wall] = Field(max_length=MAX_ELEMENTS)
+    layers: list[Layer] = Field(max_length=MAX_LAYERS)
+    drawings: list[Drawing] = Field(max_length=MAX_DRAWINGS)
 
 
 def empty_model() -> dict:
@@ -62,12 +106,55 @@ def empty_model() -> dict:
         "site": {"boundary": None, "northAngleDeg": None},
         "levels": [],
         "elements": [],
+        "layers": [default_layer()],
+        "drawings": [],
     }
+
+
+def default_layer() -> dict:
+    return {"id": DEFAULT_LAYER_ID, "name": "لایه پایه", "color": "#e6e9ec",
+            "visible": True, "locked": False}
+
+
+def upgrade_model(raw: dict) -> dict:
+    """Bring a stored model to the current version without dropping data or editing history."""
+    version = raw.get("schemaVersion")
+    if version == SCHEMA_VERSION:
+        return raw
+    if version == 1:
+        return {**raw, "schemaVersion": SCHEMA_VERSION,
+                "layers": [default_layer()], "drawings": []}
+    raise ValueError("unsupported_schema_version")
+
+
+def _drawing_error(d) -> str | None:
+    if d.type == "line":
+        points = [d.start, d.end]
+    elif d.type == "polyline":
+        points = d.points
+    else:
+        points = [d.center]
+    if not all(is_valid_point((p.x, p.y)) for p in points):
+        return "invalid_drawing_coordinate"
+    if d.type == "circle":
+        if d.radiusMm <= 0:
+            return "degenerate_drawing"
+        return "invalid_drawing_coordinate" if d.radiusMm > MAX_COORD_MM else None
+    closed = d.type == "polyline" and d.closed
+    if len(points) < (3 if closed else 2):
+        return "degenerate_drawing"
+    if any(a == b for a, b in zip(points, points[1:])):
+        return "degenerate_drawing"
+    if closed and points[0] == points[-1]:
+        return "degenerate_drawing"
+    return None
 
 
 def check_model(m: BuildingModel) -> list[str]:
     errors: list[str] = []
-    ids = [lv.id for lv in m.levels] + [e.id for e in m.elements]
+    if not m.layers:
+        errors.append("no_layers")
+    ids = [i.id for group in (m.levels, m.elements, m.layers, m.drawings) for i in group]
     if len(set(ids)) != len(ids):
         errors.append("duplicate_id")
     if m.site.boundary is not None:
@@ -86,4 +173,11 @@ def check_model(m: BuildingModel) -> list[str]:
         errors.append("invalid_coordinate")
     if any(e.start == e.end for e in m.elements):
         errors.append("zero_length_wall")
+    layer_ids = {layer.id for layer in m.layers}
+    if any(d.layerId not in layer_ids for d in m.drawings):
+        errors.append("unknown_layer")
+    if any(d.levelId is not None and d.levelId not in level_ids for d in m.drawings):
+        errors.append("unknown_drawing_level")
+    found = {_drawing_error(d) for d in m.drawings}
+    errors += [c for c in ("invalid_drawing_coordinate", "degenerate_drawing") if c in found]
     return errors

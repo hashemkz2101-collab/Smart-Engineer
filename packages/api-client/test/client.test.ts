@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { ApiError, createClient, type ApiClient } from "../src/index.js";
+import { ApiError, createClient, type ApiClient, type BuildingModel } from "../src/index.js";
 
 const spec = JSON.parse(readFileSync(new URL("../../../../contracts/openapi.json", import.meta.url), "utf8"));
 
@@ -30,6 +30,7 @@ test("every client call exists in the API contract", async () => {
     listProjects: () => client.listProjects(),
     createProject: () => client.createProject("n"),
     readProject: () => client.readProject("ID"),
+    saveVersion: () => client.saveVersion("ID", 1, {} as BuildingModel),
     deleteProject: () => client.deleteProject("ID"),
     undeleteProject: () => client.undeleteProject("ID"),
   };

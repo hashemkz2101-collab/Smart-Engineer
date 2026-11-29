@@ -14,11 +14,13 @@ from alembic.autogenerate import compare_metadata  # noqa: E402
 from alembic.config import Config  # noqa: E402
 from alembic.migration import MigrationContext  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
-from sqlalchemy import text, update  # noqa: E402
+from sqlalchemy import select, text, update  # noqa: E402
 
 from app.config import Settings  # noqa: E402
 from app.db import Base, now  # noqa: E402
 from app.main import create_app  # noqa: E402
+from app.modules.building_model.schema import default_layer  # noqa: E402
+from app.modules.project_core.models import ProjectVersion  # noqa: E402
 from app.modules.user_management.models import UserToken  # noqa: E402
 
 BACKEND = Path(__file__).parents[1]
@@ -138,10 +140,13 @@ def test_reset_without_email_configuration(app, client):
 
 def model_with_site():
     return {
-        "schemaVersion": 1, "units": "mm",
+        "schemaVersion": 2, "units": "mm",
         "site": {"boundary": [{"x": 0, "y": 0}, {"x": 9000, "y": 0}, {"x": 0, "y": 9000}],
                  "northAngleDeg": 0},
         "levels": [{"id": "l0", "name": "همکف", "elevationMm": 0}], "elements": [],
+        "layers": [default_layer()],
+        "drawings": [{"id": "d1", "type": "circle", "layerId": "layer-0", "levelId": None,
+                      "locked": False, "center": {"x": 0, "y": 0}, "radiusMm": 500}],
     }
 
 
@@ -206,3 +211,21 @@ def test_nul_characters_are_rejected(client):
     headers = auth(client)
     response = client.post("/api/v1/projects", headers=headers, json={"name": "a\x00b"})
     assert response.status_code == 422
+
+
+def test_old_versions_are_upgraded_on_read_and_left_untouched(app, client):
+    headers = auth(client)
+    pid = client.post("/api/v1/projects", headers=headers, json={"name": "old"}).json()["id"]
+    old = {"schemaVersion": 1, "units": "mm", "site": {"boundary": None, "northAngleDeg": None},
+           "levels": [], "elements": []}
+    with app.state.sessions() as db:
+        db.execute(update(ProjectVersion).values(model=old))
+        db.commit()
+    base = f"/api/v1/projects/{pid}"
+    assert client.get(base, headers=headers).json()["model"]["schemaVersion"] == 2
+    assert client.get(f"{base}/versions/1", headers=headers).json()["model"]["drawings"] == []
+    restored = client.post(f"{base}/versions/1/restore", headers=headers, json={"base_version": 1})
+    assert restored.status_code == 201
+    with app.state.sessions() as db:
+        first = db.scalar(select(ProjectVersion.model).where(ProjectVersion.number == 1))
+    assert first == old

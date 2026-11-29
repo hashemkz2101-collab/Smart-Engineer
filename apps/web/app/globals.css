@@ -10,3 +10,41 @@ button:disabled { opacity: 0.5; }
 ul { padding: 0; list-style: none; }
 li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0;
   border-bottom: 1px solid #2a323a; }
+
+.editor { position: fixed; inset: 0; display: flex; flex-direction: column; background: #14181d; font-size: 0.85rem; }
+.editor header, .editor footer { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;
+  padding: 0.35rem 0.6rem; background: #1b2026; }
+.editor header span[role="group"] { display: flex; flex-wrap: wrap; gap: 2px; padding-inline-end: 0.5rem;
+  border-inline-end: 1px solid #3a444e; }
+.editor button { padding: 0.15rem 0.6rem; background: #2a323a; color: #e6e9ec; }
+.editor button[aria-pressed="true"], .editor button.save { background: #e6aa3c; color: #14181d; }
+.editor .workspace { flex: 1; min-height: 0; display: grid; direction: ltr;
+  grid-template-columns: 15rem 1fr 14rem; }
+.editor aside { direction: rtl; overflow: auto; padding: 0 0.6rem 0.6rem; background: #1b2026; }
+.editor h2 { font-size: 0.95rem; }
+.editor .canvas-area { position: relative; overflow: hidden; direction: ltr; }
+.editor svg { position: absolute; inset: 0; touch-action: none; user-select: none; }
+.editor svg.drawing { cursor: crosshair; }
+.editor svg.panning { cursor: grab; }
+.grid { stroke: #20272e; } .grid.major { stroke: #2d363f; } .axis { stroke: #4a5662; }
+.site { fill: rgba(80, 170, 110, 0.08); stroke: #5fbf83; stroke-width: 2; stroke-dasharray: 8 4; }
+.preview { fill: none; stroke: #4cc2ff; stroke-dasharray: 5 4; }
+.marker { fill: none; stroke: #ffd24c; stroke-width: 1.5; }
+.editor svg text { fill: #e6e9ec; font-size: 12px; }
+.editor footer input[type="checkbox"], .editor label input[type="checkbox"],
+.editor input[type="radio"] { display: inline; width: auto; margin-inline-end: 0.25rem; }
+.editor label { margin: 0; }
+.editor footer label { display: inline-flex; align-items: center; }
+.editor footer form input { width: 11rem; padding: 0.2rem 0.4rem; }
+.editor .layers li { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 0.35rem; }
+.editor .layers input[type="color"] { width: 2rem; height: 1.6rem; padding: 0; }
+.editor .layers input.name { width: 8rem; padding: 0.15rem 0.35rem; }
+.editor .layers label { display: inline-flex; align-items: center; }
+.editor dl { display: grid; grid-template-columns: auto 1fr; gap: 0 0.75rem; }
+.editor dd { margin: 0; direction: ltr; text-align: right; }
+.editor select { display: block; width: 100%; font: inherit; background: #1e242b; color: inherit; }
+@media (max-width: 800px) {
+  .editor { position: static; min-height: 100vh; }
+  .editor .workspace { grid-template-columns: 1fr; grid-template-rows: 60vh auto auto; }
+  .editor .canvas-area { grid-row: 1; }
+}

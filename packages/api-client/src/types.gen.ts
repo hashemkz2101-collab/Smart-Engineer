@@ -5,11 +5,23 @@ export type AcceptedOut = {
 };
 
 export type BuildingModel = {
+  drawings: Array<LineDrawing | PolylineDrawing | CircleDrawing>;
   elements: Array<Wall>;
+  layers: Array<Layer>;
   levels: Array<Level>;
-  schemaVersion: 1;
+  schemaVersion: 2;
   site: Site;
   units: "mm";
+};
+
+export type CircleDrawing = {
+  center: Point;
+  id: string;
+  layerId: string;
+  levelId: string | null;
+  locked: boolean;
+  radiusMm: number;
+  type: "circle";
 };
 
 export type EmailIn = {
@@ -20,10 +32,28 @@ export type HTTPValidationError = {
   detail?: Array<ValidationError>;
 };
 
+export type Layer = {
+  color: string;
+  id: string;
+  locked: boolean;
+  name: string;
+  visible: boolean;
+};
+
 export type Level = {
   elevationMm: number;
   id: string;
   name: string;
+};
+
+export type LineDrawing = {
+  end: Point;
+  id: string;
+  layerId: string;
+  levelId: string | null;
+  locked: boolean;
+  start: Point;
+  type: "line";
 };
 
 export type LoginIn = {
@@ -38,6 +68,16 @@ export type NameIn = {
 export type Point = {
   x: number;
   y: number;
+};
+
+export type PolylineDrawing = {
+  closed: boolean;
+  id: string;
+  layerId: string;
+  levelId: string | null;
+  locked: boolean;
+  points: Array<Point>;
+  type: "polyline";
 };
 
 export type ProfileIn = {

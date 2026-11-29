@@ -5,8 +5,8 @@
   "scripts": {
     "build:model": "npm run build -w @smart-engineer/building-model",
     "gen:api": "node scripts/gen-api-types.mjs",
-    "test": "npm run test -w @smart-engineer/building-model -w @smart-engineer/api-client",
-    "build:web": "npm run build -w @smart-engineer/api-client && npm run build -w @smart-engineer/web"
+    "test": "npm run build -w @smart-engineer/building-model && npm run test -w @smart-engineer/building-model -w @smart-engineer/cad-engine -w @smart-engineer/api-client",
+    "build:web": "npm run build -w @smart-engineer/building-model -w @smart-engineer/cad-engine -w @smart-engineer/api-client && npm run build -w @smart-engineer/web"
   },
   "engines": { "node": ">=22" }
 }

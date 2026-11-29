@@ -17,12 +17,46 @@
       "BuildingModel": {
         "additionalProperties": false,
         "properties": {
+          "drawings": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "circle": "#/components/schemas/CircleDrawing",
+                  "line": "#/components/schemas/LineDrawing",
+                  "polyline": "#/components/schemas/PolylineDrawing"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/LineDrawing"
+                },
+                {
+                  "$ref": "#/components/schemas/PolylineDrawing"
+                },
+                {
+                  "$ref": "#/components/schemas/CircleDrawing"
+                }
+              ]
+            },
+            "maxItems": 20000,
+            "title": "Drawings",
+            "type": "array"
+          },
           "elements": {
             "items": {
               "$ref": "#/components/schemas/Wall"
             },
             "maxItems": 20000,
             "title": "Elements",
+            "type": "array"
+          },
+          "layers": {
+            "items": {
+              "$ref": "#/components/schemas/Layer"
+            },
+            "maxItems": 200,
+            "title": "Layers",
             "type": "array"
           },
           "levels": {
@@ -34,7 +68,7 @@
             "type": "array"
           },
           "schemaVersion": {
-            "const": 1,
+            "const": 2,
             "title": "Schemaversion",
             "type": "integer"
           },
@@ -52,9 +86,71 @@
           "units",
           "site",
           "levels",
-          "elements"
+          "elements",
+          "layers",
+          "drawings"
         ],
         "title": "BuildingModel",
+        "type": "object"
+      },
+      "CircleDrawing": {
+        "additionalProperties": false,
+        "properties": {
+          "center": {
+            "$ref": "#/components/schemas/Point"
+          },
+          "id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "layerId": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Layerid",
+            "type": "string"
+          },
+          "levelId": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[^\\x00]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Levelid"
+          },
+          "locked": {
+            "title": "Locked",
+            "type": "boolean"
+          },
+          "radiusMm": {
+            "title": "Radiusmm",
+            "type": "integer"
+          },
+          "type": {
+            "const": "circle",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "layerId",
+          "levelId",
+          "locked",
+          "type",
+          "center",
+          "radiusMm"
+        ],
+        "title": "CircleDrawing",
         "type": "object"
       },
       "EmailIn": {
@@ -84,6 +180,46 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "Layer": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Color",
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "locked": {
+            "title": "Locked",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 200,
+            "pattern": "^[^\\x00]*$",
+            "title": "Name",
+            "type": "string"
+          },
+          "visible": {
+            "title": "Visible",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "color",
+          "visible",
+          "locked"
+        ],
+        "title": "Layer",
+        "type": "object"
+      },
       "Level": {
         "additionalProperties": false,
         "properties": {
@@ -111,6 +247,65 @@
           "elevationMm"
         ],
         "title": "Level",
+        "type": "object"
+      },
+      "LineDrawing": {
+        "additionalProperties": false,
+        "properties": {
+          "end": {
+            "$ref": "#/components/schemas/Point"
+          },
+          "id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "layerId": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Layerid",
+            "type": "string"
+          },
+          "levelId": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[^\\x00]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Levelid"
+          },
+          "locked": {
+            "title": "Locked",
+            "type": "boolean"
+          },
+          "start": {
+            "$ref": "#/components/schemas/Point"
+          },
+          "type": {
+            "const": "line",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "layerId",
+          "levelId",
+          "locked",
+          "type",
+          "start",
+          "end"
+        ],
+        "title": "LineDrawing",
         "type": "object"
       },
       "LoginIn": {
@@ -166,6 +361,71 @@
           "y"
         ],
         "title": "Point",
+        "type": "object"
+      },
+      "PolylineDrawing": {
+        "additionalProperties": false,
+        "properties": {
+          "closed": {
+            "title": "Closed",
+            "type": "boolean"
+          },
+          "id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "layerId": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Layerid",
+            "type": "string"
+          },
+          "levelId": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[^\\x00]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Levelid"
+          },
+          "locked": {
+            "title": "Locked",
+            "type": "boolean"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/Point"
+            },
+            "maxItems": 5000,
+            "title": "Points",
+            "type": "array"
+          },
+          "type": {
+            "const": "polyline",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "layerId",
+          "levelId",
+          "locked",
+          "type",
+          "points",
+          "closed"
+        ],
+        "title": "PolylineDrawing",
         "type": "object"
       },
       "ProfileIn": {
