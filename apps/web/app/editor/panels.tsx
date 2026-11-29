@@ -1,7 +1,7 @@
 "use client";
 
 import { polygonPerimeterMm, polygonTwiceAreaMm2, type BuildingModel, type Point } from "@smart-engineer/building-model";
-import { distance, type Command } from "@smart-engineer/cad-engine";
+import { drawingLength, type Command } from "@smart-engineer/cad-engine";
 import { DRAWING_LABELS, metres } from "./labels";
 
 function Measures({ ring }: { ring: Point[] }) {
@@ -64,11 +64,15 @@ export function Properties({ model, selection, run }: {
       {one && (
         <dl>
           <dt>نوع</dt><dd>{DRAWING_LABELS[one.type]}</dd>
-          {one.type === "line" && <><dt>طول</dt><dd>{metres(distance(one.start, one.end))} m</dd></>}
-          {one.type === "circle" && <><dt>شعاع</dt><dd>{metres(one.radiusMm)} m</dd></>}
-          {one.type === "polyline" && (one.closed ? <Measures ring={one.points} /> : (
-            <><dt>طول</dt><dd>{metres(one.points.slice(1).reduce((sum, p, i) => sum + distance(one.points[i]!, p), 0))} m</dd></>
-          ))}
+          {(one.type === "circle" || one.type === "arc") && (
+            <><dt>شعاع</dt><dd>{metres(one.radiusMm)} m</dd></>
+          )}
+          {one.type === "arc" && (
+            <><dt>زاویه‌ها</dt><dd>{one.startDeg.toFixed(1)}° → {one.endDeg.toFixed(1)}°</dd></>
+          )}
+          {one.type === "polyline" && one.closed ? <Measures ring={one.points} /> : one.type !== "circle" && (
+            <><dt>طول</dt><dd>{metres(drawingLength(one))} m</dd></>
+          )}
         </dl>
       )}
       {selected.length > 0 && (

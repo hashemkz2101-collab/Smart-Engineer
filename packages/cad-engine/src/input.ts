@@ -1,5 +1,5 @@
 import type { Point } from "@smart-engineer/building-model";
-import { roundPoint } from "./geometry.js";
+import { roundPoint } from "./primitives.js";
 
 /** Persian and Arabic digits and separators to ASCII. */
 export function normaliseNumberText(text: string): string {

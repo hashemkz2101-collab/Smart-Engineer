@@ -4,15 +4,19 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { checkModel, upgradeModel, type Point } from "@smart-engineer/building-model";
 import { ApiError, type ProjectDetail } from "@smart-engineer/api-client";
 import {
-  CadError, boundsOf, createHistory, execute, finish, fit, gridStep, isVisible, ortho, parseCoordinate,
-  parseLength, pick, redo, snap, toolClick, undo, zoomAt,
-  type Command, type History, type Snap, type ToolContext, type ToolName, type ToolResult,
-  type Transform, type View,
+  CadError, MULTI_POINT_TOOLS, POINT_TOOLS, SELECTION_TOOLS, applyCommand, applyInput, boundsOf, corner,
+  createHistory, execute, extend, fieldsFor, finish, fit, gridStep, isVisible, liveValues, offset,
+  ortho, parseCoordinate, parseLength, pick, redo, snap, toScreen, toolClick, trim, undo, zoomAt,
+  type Command, type Field, type History, type Snap, type ToolContext, type ToolName, type ToolResult,
+  type Transform, type Values, type View,
 } from "@smart-engineer/cad-engine";
 import { api, message } from "../session";
 import { Canvas } from "./canvas";
+import { DynamicBox, type BoxField } from "./dynamic-box";
 import { Layers, Properties } from "./panels";
-import { HINTS, SNAP_LABELS, TOOLS, errorText, metres } from "./labels";
+import {
+  FIELD_LABELS, HINTS, SNAP_LABELS, TOOL_GROUPS, TOOL_PARAMS, errorText, metres, parameterMm, type Param,
+} from "./labels";
 
 // crypto.randomUUID is missing on plain http pages, getRandomValues is not
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)),
@@ -33,6 +37,13 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [status, setStatus] = useState("");
   const [typed, setTyped] = useState("");
+  const [pointer, setPointer] = useState<Point | null>(null);
+  const [values, setValues] = useState<Values>({});
+  const [params, setParams] = useState<Record<Param, string>>(
+    { distance: "0.5", filletRadius: "0.5", chamferFirst: "0.5", chamferSecond: "0.5" });
+  const [first, setFirst] = useState<{ id: string; point: Point } | null>(null);
+  const [anchor, setAnchor] = useState<Point | null>(null);
+  const box = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLDivElement>(null);
   const fitted = useRef(false);
 
@@ -63,17 +74,29 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
-  function setTool(next: ToolName) { setToolName(next); setPoints([]); setStatus(""); }
+  function setTool(next: ToolName) { setToolName(next); reset(); setStatus(""); }
 
-  function run(command: Command) {
+  /** Forgets the half-finished step of the current tool. */
+  function reset() { setPoints([]); setValues({}); setFirst(null); leaveBox(); }
+
+  function leaveBox() {
+    const focused = document.activeElement as HTMLElement | null;
+    if (focused && box.current?.contains(focused)) focused.blur();
+    setAnchor(null);
+  }
+
+  /** Builds and executes a command, showing why when it is not possible. */
+  function attempt(make: () => Command) {
     try {
-      setHistory(execute(history, command));
+      setHistory(execute(history, make()));
       setStatus("");
     } catch (error) {
       if (!(error instanceof CadError)) throw error;
       setStatus(errorText(error.code));
     }
   }
+
+  const run = (command: Command) => attempt(() => command);
 
   const context = (): ToolContext => ({ layerId: layer.id, selection, newId });
 
@@ -88,22 +111,64 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
       gridMm: options.grid ? gridStep(view.scale) : null, extra: points,
     });
     const last = points[points.length - 1];
-    const constrain = options.ortho && last && !["rectangle", "circle"].includes(tool) &&
+    const constrain = options.ortho && last &&
+      !["rectangle", "circle", "arc", "arcCenter", "scale"].includes(tool) &&
       (result.kind === "grid" || result.kind === "free");
     return constrain ? { ...result, point: ortho(last, result.point) } : result;
   }
 
-  function addPoint(point: Point) {
-    if (tool === "select" || tool === "pan") return;
-    if ((tool === "move" || tool === "copy") && selection.length === 0) {
-      return setStatus(errorText("nothing_selected"));
+  /** Why the current point tool cannot take a point, if it cannot. */
+  function blocked(): string | null {
+    if (SELECTION_TOOLS.includes(tool)) return selection.length ? null : errorText("nothing_selected");
+    return !layer.visible && tool !== "site" ? "لایه فعال پنهان است." : null;
+  }
+
+  /** A click or Enter at `point`, constrained by whatever is typed in the box next to the cursor. */
+  function addInput(point: Point, typedValues: Values) {
+    if (!POINT_TOOLS.includes(tool)) return;
+    const reason = blocked();
+    if (reason) return setStatus(reason);
+    const result = applyInput(tool, points, point, typedValues, context());
+    if (!result) return setStatus("مقدار واردشده نامعتبر است.");
+    setValues({});
+    leaveBox();
+    setStatus("");
+    apply(result);
+  }
+
+  function pickObject(world: Point) {
+    const hit = pick(model, world, 8 / view.scale);
+    if (tool === "offset" && first) {
+      const distanceMm = parameterMm(params.distance);
+      if (distanceMm === null) return setStatus(errorText("invalid_distance"));
+      setFirst(null);
+      return attempt(() => offset(model, first.id, distanceMm, world, newId));
     }
-    if (!layer.visible && !["site", "move", "copy"].includes(tool)) return setStatus("لایه فعال پنهان است.");
-    apply(toolClick(tool, points, point, context()));
+    if (!hit) return setStatus("روی یک جزء کلیک کنید.");
+    if (tool === "trim") return attempt(() => trim(model, hit.id, world, newId));
+    if (tool === "extend") return attempt(() => extend(model, hit.id, world));
+    if (!first) { setStatus(""); return setFirst({ id: hit.id, point: world }); }
+    const radiusMm = parameterMm(params.filletRadius);
+    const d1 = parameterMm(params.chamferFirst), d2 = parameterMm(params.chamferSecond);
+    if (tool === "fillet" ? radiusMm === null : d1 === null || d2 === null) {
+      return setStatus(errorText("invalid_distance"));
+    }
+    setFirst(null);
+    attempt(() => corner(model,
+      tool === "fillet" ? { kind: "fillet", radiusMm: radiusMm! } : { kind: "chamfer", first: d1!, second: d2! },
+      first.id, first.point, hit.id, world, newId));
+  }
+
+  function onMove(world: Point) {
+    setPointer(world);
+    setCursor(snapped(world));
   }
 
   function onPick(world: Point, additive: boolean) {
-    if (tool !== "select") return addPoint(snapped(world).point);
+    onMove(world);
+    if (POINT_TOOLS.includes(tool)) return addInput(snapped(world).point, values);
+    leaveBox();
+    if (tool !== "select") return pickObject(world);
     const hit = pick(model, world, 8 / view.scale);
     if (!hit) { if (!additive) setPicked([]); return; }
     if (!additive) setPicked([hit.id]);
@@ -116,18 +181,65 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
     const radius = tool === "circle" && base ? parseLength(typed) : null;
     const point = radius !== null ? { x: base!.x + radius, y: base!.y } : parseCoordinate(typed, base);
     if (!point) return setStatus("مختصات نامعتبر است. نمونه: 3.5,2 یا @4,0 یا @5<90");
+    if (!POINT_TOOLS.includes(tool)) return setStatus("این ابزار نقطه نمی‌گیرد.");
+    const reason = blocked();
+    if (reason) return setStatus(reason);
     setTyped("");
     setStatus("");
-    addPoint(point);
+    apply(toolClick(tool, points, point, context()));
   }
 
-  function transform(kind: "rotate" | "mirrorX" | "mirrorY") {
+  function mirror(axis: "x" | "y") {
     const b = boundsOf(model.drawings.filter((d) => selection.includes(d.id)));
     if (!b) return setStatus(errorText("nothing_selected"));
-    const x = Math.round((b.minX + b.maxX) / 2), y = Math.round((b.minY + b.maxY) / 2);
-    const t: Transform = kind === "rotate" ? { kind: "rotate90", about: { x, y } }
-      : kind === "mirrorX" ? { kind: "mirror", axis: "x", at: x } : { kind: "mirror", axis: "y", at: y };
-    run({ type: "transform", ids: selection, transform: t });
+    const at = axis === "x" ? Math.round((b.minX + b.maxX) / 2) : Math.round((b.minY + b.maxY) / 2);
+    const transform: Transform = { kind: "mirror", axis, at };
+    run({ type: "transform", ids: selection, transform });
+  }
+
+  const fields: Field[] = fieldsFor(tool, points);
+  const parameters = TOOL_PARAMS[tool] ?? [];
+  const live = cursor ? liveValues(tool, points, cursor.point) : {};
+  const boxFields: BoxField[] = [
+    ...fields.map((f) => ({
+      key: f, label: FIELD_LABELS[f], value: values[f] ?? "",
+      placeholder: live[f] === undefined ? "" : live[f]!.toFixed(f === "angle" || f === "sweep" ? 1 : 3),
+    })),
+    ...parameters.map((p) => ({ key: p, label: FIELD_LABELS[p], value: params[p], placeholder: "" })),
+  ];
+  const changeField = (key: string, value: string) => {
+    if (parameters.includes(key as Param)) setParams((p) => ({ ...p, [key]: value }));
+    else setValues((v) => ({ ...v, [key]: value }));
+  };
+
+  function enterBox() {
+    if (!POINT_TOOLS.includes(tool)) return leaveBox();
+    const empty = fields.every((f) => !values[f]?.trim());
+    if (empty && MULTI_POINT_TOOLS.includes(tool)) { leaveBox(); return apply(finish(tool, points, context())); }
+    if (cursor) addInput(cursor.point, values);
+  }
+
+  function preview() {
+    const none = { drawings: [], guide: [] as Point[], ring: null as Point[] | null };
+    if (first) return { ...none, drawings: model.drawings.filter((d) => d.id === first.id) };
+    if (!cursor || !points.length || blocked()) return none;
+    let count = 0;
+    const ctx: ToolContext = { ...context(), newId: () => `preview${count++}` };
+    // while a value is half typed, fall back to the free cursor
+    const result = applyInput(tool, points, cursor.point, values, ctx) ??
+      applyInput(tool, points, cursor.point, {}, ctx)!;
+    const command = result.command ??
+      (MULTI_POINT_TOOLS.includes(tool) ? finish(tool, result.points, ctx).command : null);
+    const guide = result.points.length > points.length ? result.points : [...points, cursor.point];
+    if (!command) return { ...none, guide };
+    if (command.type === "setSite") return { ...none, ring: command.boundary };
+    try {
+      const changed = applyCommand(model, command).drawings.filter((d) => !model.drawings.includes(d));
+      return { ...none, drawings: changed };
+    } catch (error) {
+      if (!(error instanceof CadError)) throw error;
+      return { ...none, guide };
+    }
   }
 
   async function save() {
@@ -166,9 +278,18 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
       const command = e.ctrlKey || e.metaKey;
       if (command && e.code === "KeyS") { e.preventDefault(); void save(); return; }
       if ((e.target as HTMLElement).closest("input, select, textarea")) return;
+      // typing a number goes straight into the box next to the cursor
+      const input = box.current?.querySelector("input");
+      const digit = !command && !e.altKey && /^[0-9۰-۹٠-٩.٫-]$/.test(e.key);
+      if (input && (digit || (e.key === "Tab" && e.target === document.body))) {
+        e.preventDefault();
+        if (digit) changeField(boxFields[0]!.key, e.key);
+        input.focus();
+        return;
+      }
       if (command && e.code === "KeyZ") { e.preventDefault(); setHistory(e.shiftKey ? redo : undo); }
       else if (command && e.code === "KeyY") { e.preventDefault(); setHistory(redo); }
-      else if (e.key === "Escape") { if (points.length) setPoints([]); else { setPicked([]); setTool("select"); } }
+      else if (e.key === "Escape") { if (points.length || first) reset(); else { setPicked([]); setTool("select"); } }
       else if (e.key === "Enter" && !(e.target as HTMLElement).closest("button")) apply(finish(tool, points, context()));
       else if (e.key === "Delete" && selection.length) remove();
     };
@@ -188,17 +309,18 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
       <header>
         <button onClick={close}>بستن پروژه</button>
         <strong>{project.name}</strong>
-        <span role="group" aria-label="ابزارها">
-          {TOOLS.map(([name, label]) => (
-            <button key={name} aria-pressed={tool === name} onClick={() => setTool(name)}>{label}</button>
-          ))}
-        </span>
+        {TOOL_GROUPS.map(([group, tools]) => (
+          <span role="group" aria-label={group} key={group}>
+            {tools.map(([name, label]) => (
+              <button key={name} aria-pressed={tool === name} onClick={() => setTool(name)}>{label}</button>
+            ))}
+          </span>
+        ))}
         <span role="group" aria-label="ویرایش">
-          <button disabled={!["polyline", "site"].includes(tool) || points.length < 2}
+          <button disabled={!MULTI_POINT_TOOLS.includes(tool) || points.length < 2}
             onClick={() => apply(finish(tool, points, context()))}>اتمام</button>
-          <button disabled={!selection.length} onClick={() => transform("rotate")}>چرخش ۹۰°</button>
-          <button disabled={!selection.length} onClick={() => transform("mirrorX")}>قرینه افقی</button>
-          <button disabled={!selection.length} onClick={() => transform("mirrorY")}>قرینه عمودی</button>
+          <button disabled={!selection.length} onClick={() => mirror("x")}>قرینه افقی</button>
+          <button disabled={!selection.length} onClick={() => mirror("y")}>قرینه عمودی</button>
           <button disabled={!selection.length} onClick={remove}>پاک‌کردن</button>
           <button disabled={!history.past.length} onClick={() => setHistory(undo)}>واگرد</button>
           <button disabled={!history.future.length} onClick={() => setHistory(redo)}>ازنو</button>
@@ -216,9 +338,15 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
             onActive={setActiveLayer} run={run} newId={newId} />
         </aside>
         <div className="canvas-area" ref={area}>
-          <Canvas model={model} view={view} size={size} tool={tool} points={points} cursor={cursor}
+          <Canvas model={model} view={view} size={size} tool={tool} preview={preview()} cursor={cursor}
             selection={new Set(selection)} showGrid={options.grid} onView={setView}
-            onMove={(p) => setCursor(snapped(p))} onPick={onPick} />
+            onMove={onMove} onPick={onPick} />
+          {pointer && boxFields.length > 0 && (
+            <DynamicBox ref={box} fields={boxFields} at={anchor ?? toScreen(view, pointer)} area={size}
+              onChange={changeField} onEnter={enterBox}
+              onEscape={() => { setValues({}); leaveBox(); }}
+              onFocus={() => setAnchor((a) => a ?? toScreen(view, pointer))} onLeave={() => setAnchor(null)} />
+          )}
         </div>
         <aside className="right"><Properties model={model} selection={selection} run={run} /></aside>
       </div>

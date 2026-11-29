@@ -1,19 +1,19 @@
 "use client";
 
-import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent, type SVGAttributes } from "react";
 import type { BuildingModel, Drawing, Point } from "@smart-engineer/building-model";
 import {
-  distance, gridStep, isVisible, pan, rectanglePoints, toScreen, toWorld, zoomAt,
+  POINT_TOOLS, curveBeziers, gridStep, isVisible, pan, polar, sweepDeg, toScreen, toWorld, zoomAt,
   type Snap, type ToolName, type View,
 } from "@smart-engineer/cad-engine";
-import { metres } from "./labels";
 
 interface Props {
   model: BuildingModel;
   view: View;
   size: { width: number; height: number };
   tool: ToolName;
-  points: Point[];
+  /** what the next click would create or change */
+  preview: { drawings: Drawing[]; guide: Point[]; ring: Point[] | null };
   cursor: Snap | null;
   selection: Set<string>;
   showGrid: boolean;
@@ -23,7 +23,7 @@ interface Props {
 }
 
 export function Canvas(props: Props) {
-  const { model, view, size, tool, points, cursor, selection } = props;
+  const { model, view, size, tool, preview, cursor, selection } = props;
   const svg = useRef<SVGSVGElement>(null);
   const drag = useRef<Point | null>(null);
 
@@ -67,8 +67,19 @@ export function Canvas(props: Props) {
   const s = (p: Point) => toScreen(view, p);
   const list = (ps: Point[]) => ps.map((p) => { const q = s(p); return `${q.x},${q.y}`; }).join(" ");
 
-  function shape(d: Drawing, color: string, width: number, key: string) {
-    const common = { stroke: color, strokeWidth: width, fill: "none" };
+  function shape(d: Drawing, common: SVGAttributes<SVGElement>, key: string) {
+    if (d.type === "arc") {
+      const a = s(polar(d.center, d.radiusMm, d.startDeg)), b = s(polar(d.center, d.radiusMm, d.endDeg));
+      const r = d.radiusMm * view.scale, large = sweepDeg(d.startDeg, d.endDeg) > 180 ? 1 : 0;
+      // counter-clockwise in the model is sweep-flag 0 on the y-down screen
+      return <path key={key} {...common} d={`M ${a.x} ${a.y} A ${r} ${r} 0 ${large} 0 ${b.x} ${b.y}`} />;
+    }
+    if (d.type === "curve") {
+      const at = (p: Point) => { const q = s(p); return `${q.x} ${q.y}`; };
+      const parts = curveBeziers(d.points, d.closed);
+      const path = parts.map((b) => `C ${at(b.c1)}, ${at(b.c2)}, ${at(b.to)}`).join(" ");
+      return <path key={key} {...common} d={`M ${at(parts[0]!.from)} ${path}${d.closed ? " Z" : ""}`} />;
+    }
     if (d.type === "circle") {
       const c = s(d.center);
       return <circle key={key} {...common} cx={c.x} cy={c.y} r={d.radiusMm * view.scale} />;
@@ -95,18 +106,6 @@ export function Canvas(props: Props) {
     }
   }
 
-  const last = points[points.length - 1];
-  let preview = null;
-  if (cursor && last) {
-    const to = cursor.point;
-    const style = { className: "preview" };
-    if (tool === "rectangle") preview = <polygon {...style} points={list(rectanglePoints(last, to))} />;
-    else if (tool === "circle") {
-      const c = s(last);
-      preview = <circle {...style} cx={c.x} cy={c.y} r={distance(last, to) * view.scale} />;
-    } else preview = <polyline {...style} points={list([...points, to])} />;
-  }
-
   return (
     <svg ref={svg} data-testid="canvas" width={size.width} height={size.height}
       className={tool === "pan" ? "panning" : "drawing"}
@@ -114,21 +113,18 @@ export function Canvas(props: Props) {
       onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
       {grid}
       {model.site.boundary && <polygon className="site" points={list(model.site.boundary)} />}
-      {model.drawings.filter((d) => isVisible(model, d)).map((d) => shape(
-        d,
-        selection.has(d.id) ? "#4cc2ff" : model.layers.find((l) => l.id === d.layerId)!.color,
-        selection.has(d.id) ? 3 : 1.5,
-        d.id,
-      ))}
-      {preview}
-      {cursor && tool !== "select" && tool !== "pan" && (() => {
+      {model.drawings.filter((d) => isVisible(model, d)).map((d) => shape(d, {
+        fill: "none",
+        stroke: selection.has(d.id) ? "#4cc2ff" : model.layers.find((l) => l.id === d.layerId)!.color,
+        strokeWidth: selection.has(d.id) ? 3 : 1.5,
+      }, d.id))}
+      {preview.drawings.map((d) => shape(d, { className: "preview" }, `preview-${d.id}`))}
+      {preview.ring && <polygon className="preview" points={list(preview.ring)} />}
+      {preview.guide.length > 1 && <polyline className="preview" points={list(preview.guide)} />}
+      {cursor && POINT_TOOLS.includes(tool) && (() => {
         const q = s(cursor.point);
-        return (
-          <g>
-            {cursor.kind !== "free" && <rect className="marker" x={q.x - 5} y={q.y - 5} width={10} height={10} />}
-            {last && <text x={q.x + 12} y={q.y - 10}>{metres(distance(last, cursor.point))} m</text>}
-          </g>
-        );
+        return cursor.kind !== "free" &&
+          <rect className="marker" x={q.x - 5} y={q.y - 5} width={10} height={10} />;
       })()}
     </svg>
   );

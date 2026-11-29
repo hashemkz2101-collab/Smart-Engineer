@@ -1,5 +1,6 @@
 import type { BuildingModel, Point } from "@smart-engineer/building-model";
-import { distance, isVisible, ringSegments, roundPoint, segments } from "./geometry.js";
+import { isVisible, ringSegments } from "./geometry.js";
+import { distance, polar, primitives, roundPoint, sweepDeg } from "./primitives.js";
 
 export type SnapKind = "endpoint" | "midpoint" | "center" | "quadrant" | "grid" | "free";
 export interface Snap { point: Point; kind: SnapKind }
@@ -24,11 +25,21 @@ function candidates(m: BuildingModel, extra: Point[]): Snap[] {
   if (m.site.boundary) addSegments(ringSegments(m.site.boundary));
   for (const d of m.drawings) {
     if (!isVisible(m, d)) continue;
-    if (d.type !== "circle") { addSegments(segments(d)); continue; }
-    const { x, y } = d.center, r = d.radiusMm;
-    out.push({ point: d.center, kind: "center" });
-    for (const point of [{ x: x + r, y }, { x: x - r, y }, { x, y: y + r }, { x, y: y - r }]) {
-      out.push({ point, kind: "quadrant" });
+    if (d.type === "line" || d.type === "polyline") {
+      for (const p of primitives(d)) if (p.kind === "segment") addSegments([[p.a, p.b]]);
+    } else if (d.type === "curve") {
+      for (const point of d.points) out.push({ point, kind: "endpoint" });
+    } else {
+      const at = (deg: number) => roundPoint(polar(d.center, d.radiusMm, deg));
+      out.push({ point: d.center, kind: "center" });
+      let quadrants = [0, 90, 180, 270];
+      if (d.type === "arc") {
+        const sweep = sweepDeg(d.startDeg, d.endDeg);
+        out.push({ point: at(d.startDeg), kind: "endpoint" }, { point: at(d.endDeg), kind: "endpoint" },
+          { point: at(d.startDeg + sweep / 2), kind: "midpoint" });
+        quadrants = quadrants.filter((a) => sweepDeg(d.startDeg, a) <= sweep);
+      }
+      for (const a of quadrants) out.push({ point: at(a), kind: "quadrant" });
     }
   }
   return out;

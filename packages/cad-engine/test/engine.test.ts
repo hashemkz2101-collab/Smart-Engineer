@@ -71,7 +71,7 @@ test("move, copy, rotate and mirror are exact", () => {
   const m = withDrawings(line("a", P(1000, 0), P(2000, 0)));
   const moved = applyCommand(m, { type: "transform", ids: ["a"], transform: { kind: "translate", dx: 10, dy: -20 } });
   assert.deepEqual(moved.drawings[0], line("a", P(1010, -20), P(2010, -20)));
-  const turn: Command = { type: "transform", ids: ["a"], transform: { kind: "rotate90", about: P(0, 0) } };
+  const turn: Command = { type: "transform", ids: ["a"], transform: { kind: "rotate", about: P(0, 0), deg: 90 } };
   assert.deepEqual(applyCommand(m, turn).drawings[0], line("a", P(0, 1000), P(0, 2000)));
   let four = m;
   for (let i = 0; i < 4; i++) four = applyCommand(four, turn);

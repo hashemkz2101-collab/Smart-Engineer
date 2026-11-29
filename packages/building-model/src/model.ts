@@ -1,6 +1,6 @@
 import { GeometryError, MAX_COORD_MM, isValidPoint, validatePolygon, type Point } from "./geometry.js";
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 export const MAX_LAYERS = 200;
 export const MAX_DRAWINGS = 20_000;
 export const MAX_POLYLINE_POINTS = 5000;
@@ -36,7 +36,11 @@ interface DrawingBase {
 export interface LineDrawing extends DrawingBase { type: "line"; start: Point; end: Point }
 export interface PolylineDrawing extends DrawingBase { type: "polyline"; points: Point[]; closed: boolean }
 export interface CircleDrawing extends DrawingBase { type: "circle"; center: Point; radiusMm: number }
-export type Drawing = LineDrawing | PolylineDrawing | CircleDrawing;
+/** Counter-clockwise from startDeg to endDeg, angles in [0, 360). */
+export interface ArcDrawing extends DrawingBase { type: "arc"; center: Point; radiusMm: number; startDeg: number; endDeg: number }
+/** Smooth curve through the points (Catmull-Rom). */
+export interface CurveDrawing extends DrawingBase { type: "curve"; points: Point[]; closed: boolean }
+export type Drawing = LineDrawing | PolylineDrawing | CircleDrawing | ArcDrawing | CurveDrawing;
 
 export interface BuildingModel {
   schemaVersion: typeof SCHEMA_VERSION;
@@ -63,6 +67,10 @@ export function defaultLayer(): Layer {
 export function upgradeModel(raw: unknown): BuildingModel {
   const version = (raw as { schemaVersion?: unknown } | null)?.schemaVersion;
   if (version === SCHEMA_VERSION) return raw as BuildingModel;
+  if (version === 2) {
+    // version 3 only added drawing types
+    return { ...(raw as object), schemaVersion: SCHEMA_VERSION } as unknown as BuildingModel;
+  }
   if (version === 1) {
     return { ...(raw as object), schemaVersion: SCHEMA_VERSION,
       layers: [defaultLayer()], drawings: [] } as unknown as BuildingModel;
@@ -105,15 +113,22 @@ const DRAWING_ERRORS = ["invalid_drawing_coordinate", "degenerate_drawing"] as c
 
 /** Geometry check of one drawing; null when it is usable. */
 export function drawingError(d: Drawing): (typeof DRAWING_ERRORS)[number] | null {
-  const points = d.type === "line" ? [d.start, d.end] : d.type === "polyline" ? d.points : [d.center];
+  const points = d.type === "line" ? [d.start, d.end]
+    : d.type === "polyline" || d.type === "curve" ? d.points : [d.center];
   if (!points.every(isValidPoint)) return "invalid_drawing_coordinate";
   const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y;
-  if (d.type === "circle") {
+  if (d.type === "circle" || d.type === "arc") {
     if (!Number.isInteger(d.radiusMm) || d.radiusMm <= 0) return "degenerate_drawing";
-    return d.radiusMm > MAX_COORD_MM ? "invalid_drawing_coordinate" : null;
+    if (d.radiusMm > MAX_COORD_MM) return "invalid_drawing_coordinate";
+    if (d.type === "arc") {
+      const angle = (v: number) => Number.isFinite(v) && v >= 0 && v < 360;
+      if (!angle(d.startDeg) || !angle(d.endDeg) || d.startDeg === d.endDeg) return "degenerate_drawing";
+    }
+    return null;
   }
-  if (points.length < (d.type === "polyline" && d.closed ? 3 : 2)) return "degenerate_drawing";
+  const closed = d.type !== "line" && d.closed;
+  if (points.length < (closed ? 3 : 2)) return "degenerate_drawing";
   if (points.some((p, i) => i > 0 && same(p, points[i - 1]!))) return "degenerate_drawing";
-  if (d.type === "polyline" && d.closed && same(points[0]!, points[points.length - 1]!)) return "degenerate_drawing";
+  if (closed && same(points[0]!, points[points.length - 1]!)) return "degenerate_drawing";
   return null;
 }
