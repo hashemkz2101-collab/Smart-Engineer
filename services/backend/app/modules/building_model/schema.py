@@ -10,7 +10,8 @@ MAX_LEVELS = 200
 MAX_ELEMENTS = 20_000
 MAX_VERTICES_INPUT = 1000
 
-Id = Annotated[str, Field(min_length=1, max_length=64)]
+NO_NUL = r"^[^\x00]*$"
+Id = Annotated[str, Field(min_length=1, max_length=64, pattern=NO_NUL)]
 
 
 class Strict(BaseModel):
@@ -30,7 +31,7 @@ class Site(Strict):
 
 class Level(Strict):
     id: Id
-    name: str = Field(max_length=200)
+    name: str = Field(max_length=200, pattern=NO_NUL)
     elevationMm: int
 
 

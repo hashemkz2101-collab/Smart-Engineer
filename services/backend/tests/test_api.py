@@ -200,3 +200,9 @@ def test_isolation_and_soft_delete(client):
     assert [p["id"] for p in deleted] == [pid]
     assert client.post(f"{base}/undelete", headers=owner).status_code == 200
     assert client.get(base, headers=owner).status_code == 200
+
+
+def test_nul_characters_are_rejected(client):
+    headers = auth(client)
+    response = client.post("/api/v1/projects", headers=headers, json={"name": "a\x00b"})
+    assert response.status_code == 422

@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
@@ -16,7 +17,28 @@ router = APIRouter(prefix="/projects", tags=["projects"])
 
 
 class NameIn(BaseModel):
-    name: str = Field(min_length=1, max_length=200)
+    name: str = Field(min_length=1, max_length=200, pattern=r"^[^\x00]*$")
+
+
+class ProjectSummary(BaseModel):
+    id: str
+    name: str
+    current_version: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class ProjectDetail(ProjectSummary):
+    model: BuildingModel
+
+
+class VersionInfo(BaseModel):
+    number: int
+    created_at: datetime
+
+
+class VersionDetail(VersionInfo):
+    model: BuildingModel
 
 
 class SaveIn(BaseModel):
@@ -65,7 +87,8 @@ def _append(db: Session, p: Project, base_version: int, model: dict) -> dict:
     return _summary(p)
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201,
+             response_model=ProjectSummary)
 def create(body: NameIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     project = Project(id=uuid.uuid4(), owner_id=user.id, name=body.name, current_version=1)
     db.add(project)
@@ -75,7 +98,8 @@ def create(body: NameIn, user: User = Depends(current_user), db: Session = Depen
     return _summary(project)
 
 
-@router.get("")
+@router.get("",
+             response_model=list[ProjectSummary])
 def list_projects(deleted: bool = False, user: User = Depends(current_user),
                   db: Session = Depends(get_db)):
     condition = Project.deleted_at.is_not(None) if deleted else Project.deleted_at.is_(None)
@@ -84,13 +108,15 @@ def list_projects(deleted: bool = False, user: User = Depends(current_user),
     return [_summary(p) for p in rows]
 
 
-@router.get("/{project_id}")
+@router.get("/{project_id}",
+             response_model=ProjectDetail)
 def read(project_id: uuid.UUID, user: User = Depends(current_user), db: Session = Depends(get_db)):
     p = _owned(db, project_id, user)
     return {**_summary(p), "model": _version(db, p, p.current_version).model}
 
 
-@router.patch("/{project_id}")
+@router.patch("/{project_id}",
+             response_model=ProjectSummary)
 def rename(project_id: uuid.UUID, body: NameIn, user: User = Depends(current_user),
            db: Session = Depends(get_db)):
     p = _owned(db, project_id, user, lock=True)
@@ -107,7 +133,8 @@ def remove(project_id: uuid.UUID, user: User = Depends(current_user),
     return Response(status_code=204)
 
 
-@router.post("/{project_id}/undelete")
+@router.post("/{project_id}/undelete",
+             response_model=ProjectSummary)
 def undelete(project_id: uuid.UUID, user: User = Depends(current_user),
              db: Session = Depends(get_db)):
     p = _owned(db, project_id, user, lock=True, include_deleted=True)
@@ -116,7 +143,8 @@ def undelete(project_id: uuid.UUID, user: User = Depends(current_user),
     return _summary(p)
 
 
-@router.post("/{project_id}/versions", status_code=201)
+@router.post("/{project_id}/versions", status_code=201,
+             response_model=ProjectSummary)
 def save(project_id: uuid.UUID, body: SaveIn, user: User = Depends(current_user),
          db: Session = Depends(get_db)):
     errors = check_model(body.model)
@@ -126,7 +154,8 @@ def save(project_id: uuid.UUID, body: SaveIn, user: User = Depends(current_user)
     return _append(db, p, body.base_version, body.model.model_dump(mode="json"))
 
 
-@router.get("/{project_id}/versions")
+@router.get("/{project_id}/versions",
+             response_model=list[VersionInfo])
 def versions(project_id: uuid.UUID, user: User = Depends(current_user),
              db: Session = Depends(get_db)):
     p = _owned(db, project_id, user)
@@ -136,7 +165,8 @@ def versions(project_id: uuid.UUID, user: User = Depends(current_user),
     return [{"number": n, "created_at": c} for n, c in rows]
 
 
-@router.get("/{project_id}/versions/{number}")
+@router.get("/{project_id}/versions/{number}",
+             response_model=VersionDetail)
 def read_version(project_id: uuid.UUID, number: int, user: User = Depends(current_user),
                  db: Session = Depends(get_db)):
     p = _owned(db, project_id, user)
@@ -144,7 +174,8 @@ def read_version(project_id: uuid.UUID, number: int, user: User = Depends(curren
     return {"number": row.number, "created_at": row.created_at, "model": row.model}
 
 
-@router.post("/{project_id}/versions/{number}/restore", status_code=201)
+@router.post("/{project_id}/versions/{number}/restore", status_code=201,
+             response_model=ProjectSummary)
 def restore(project_id: uuid.UUID, number: int, body: RestoreIn,
             user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Restoring adds a new version; history is never rewritten."""

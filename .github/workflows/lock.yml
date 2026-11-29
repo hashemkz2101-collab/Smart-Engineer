@@ -19,10 +19,10 @@ jobs:
       - run: cargo generate-lockfile --manifest-path apps/windows/src-tauri/Cargo.toml
       - run: |
           python -m venv /tmp/venv
-          /tmp/venv/bin/pip install -q -e "services/backend[dev]"
-          /tmp/venv/bin/pip freeze --exclude-editable > requirements.lock
+          /tmp/venv/bin/pip install -q -c services/backend/requirements.lock -e "services/backend[dev]"
+          (cd services/backend && /tmp/venv/bin/python scripts/export_openapi.py)
       - run: |
-          for f in package-lock.json apps/windows/src-tauri/Cargo.lock requirements.lock; do
+          for f in package-lock.json contracts/openapi.json; do
             echo "@@BEGIN $f $(sha256sum "$f" | cut -d' ' -f1)"
             gzip -9c "$f" | base64 -w 200
             echo "@@END"
