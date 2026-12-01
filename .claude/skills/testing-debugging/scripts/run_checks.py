@@ -27,6 +27,8 @@ def plan(repo: Path, allow_db_wipe: bool, env: dict) -> list[tuple]:
          backend, "ruff not installed", {}),
     ]
     unit = ["tests/test_building_model.py", "tests/test_security.py"]
+    if (backend / "tests/test_dxf_convert.py").is_file():
+        unit.append("tests/test_dxf_convert.py")
     steps.append(("backend unit tests",
                   [sys.executable, "-m", "pytest", "-q", *unit]
                   if has("pytest") and has("pydantic") else None,

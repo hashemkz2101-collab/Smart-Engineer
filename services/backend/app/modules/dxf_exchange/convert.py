@@ -1,0 +1,366 @@
+"""Conversion between the building model and neutral DXF primitives. No DXF library here.
+
+A primitive is a dict with "type", "layer" and geometry in DXF units. Import never guesses units
+and reports everything it drops or approximates.
+"""
+import math
+import re
+import uuid
+from collections import Counter
+
+from app.modules.building_model.geometry import MAX_COORD_MM
+from app.modules.building_model.schema import (
+    MAX_DRAWINGS, MAX_LAYERS, MAX_POLYLINE_POINTS, BuildingModel, check_model,
+)
+
+UNIT_MM = {"mm": 1.0, "cm": 10.0, "dm": 100.0, "m": 1000.0, "in": 25.4, "ft": 304.8}
+INSUNITS = {1: "in", 2: "ft", 4: "mm", 5: "cm", 6: "m", 14: "dm"}
+SITE_LAYER = "SE-SITE"
+WALL_LAYER = "SE-WALLS"
+BAD_NAME = re.compile(r'[<>/\\":;?*|=,`\x00-\x1f]')
+MAX_DXF_NAME = 255
+SPLINE_TOLERANCE = 0.01  # mm, for recognising curves written by this application
+
+
+class DxfError(ValueError):
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
+
+
+def declared_insunits(data: bytes) -> int | None:
+    """$INSUNITS as written in the file; library defaults must not decide the scale."""
+    match = re.search(rb"\$INSUNITS[ \t]*\r?\n[ \t]*70[ \t]*\r?\n[ \t]*(\d{1,3})", data)
+    return int(match.group(1)) if match else None
+
+
+def beziers(points: list, closed: bool) -> list:
+    """Cubic segments of the model curve; same formula as curveBeziers in cad-engine."""
+    n = len(points)
+
+    def at(i):
+        return points[i % n] if closed else points[max(0, min(n - 1, i))]
+
+    out = []
+    for i in range(n if closed else n - 1):
+        p0, p1, p2, p3 = at(i - 1), at(i), at(i + 1), at(i + 2)
+        c1 = (p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6)
+        c2 = (p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6)
+        out.append((p1, c1, c2, p2))
+    return out
+
+
+def curve_spline(points: list, closed: bool) -> tuple[list, list]:
+    """Exact B-spline form of a model curve: control points and knots."""
+    segments = beziers(points, closed)
+    controls = [segments[0][0]]
+    for segment in segments:
+        controls.extend(segment[1:])
+    count = len(segments)
+    knots = [0] * 4 + [k for k in range(1, count) for _ in range(3)] + [count] * 4
+    return controls, knots
+
+
+def recognise_curve(primitive: dict, factor: float):
+    """(points, closed) when a spline is exactly a model curve, otherwise None."""
+    controls = [(p[0] * factor, p[1] * factor) for p in primitive.get("controls", [])]
+    knots = primitive.get("knots", [])
+    count, rest = divmod(len(controls) - 1, 3)
+    if primitive.get("degree") != 3 or primitive.get("rational") or rest or not 1 <= count:
+        return None
+    expected = [0] * 4 + [k for k in range(1, count) for _ in range(3)] + [count] * 4
+    if len(knots) != len(expected) or any(abs(a - b) > 1e-9 for a, b in zip(knots, expected)):
+        return None
+    through = controls[::3]
+    candidates = [(through, False)]
+    if count >= 3 and math.dist(through[0], through[-1]) <= SPLINE_TOLERANCE:
+        candidates.insert(0, (through[:-1], True))
+    for points, closed in candidates:
+        rebuilt, _ = curve_spline(points, closed)
+        if len(rebuilt) == len(controls) and all(
+                math.dist(a, b) <= SPLINE_TOLERANCE for a, b in zip(rebuilt, controls)):
+            return points, closed
+    return None
+
+
+# ---------------------------------------------------------------- export
+
+def _layer_names(model: BuildingModel) -> dict:
+    """DXF names are unique without regard to case and exclude some characters."""
+    used = {"0", "defpoints", SITE_LAYER.lower(), WALL_LAYER.lower()}
+    names = {}
+    for layer in model.layers:
+        base = BAD_NAME.sub("_", layer.name).strip()[:MAX_DXF_NAME - 10] or "layer"
+        name, number = base, 2
+        while name.lower() in used:
+            name, number = f"{base}_{number}", number + 1
+        used.add(name.lower())
+        names[layer.id] = name
+    return names
+
+
+def _xy(p) -> tuple[int, int]:
+    return p.x, p.y
+
+
+def _wall_outline(wall) -> list:
+    (x1, y1), (x2, y2) = _xy(wall.start), _xy(wall.end)
+    length = math.hypot(x2 - x1, y2 - y1)
+    nx = -(y2 - y1) / length * wall.thicknessMm / 2
+    ny = (x2 - x1) / length * wall.thicknessMm / 2
+    return [(x1 + nx, y1 + ny), (x2 + nx, y2 + ny), (x2 - nx, y2 - ny), (x1 - nx, y1 - ny)]
+
+
+def model_to_primitives(model: BuildingModel) -> tuple[list, list]:
+    """(layers, primitives) in millimetres."""
+    names = _layer_names(model)
+    layers = [{"name": names[x.id], "color": x.color, "visible": x.visible, "locked": x.locked}
+              for x in model.layers]
+    out = []
+    for d in model.drawings:
+        item = {"layer": names[d.layerId]}
+        if d.type == "line":
+            item.update(type="line", points=[_xy(d.start), _xy(d.end)])
+        elif d.type == "polyline":
+            item.update(type="polyline", points=[_xy(p) for p in d.points], closed=d.closed)
+        elif d.type == "curve":
+            controls, knots = curve_spline([_xy(p) for p in d.points], d.closed)
+            item.update(type="spline", degree=3, controls=controls, knots=knots)
+        else:
+            item.update(type=d.type, center=_xy(d.center), radius=d.radiusMm)
+            if d.type == "arc":
+                item.update(start=d.startDeg, end=d.endDeg)
+        out.append(item)
+    if model.site.boundary:
+        layers.append({"name": SITE_LAYER, "color": "#00ff00", "visible": True, "locked": False})
+        out.append({"type": "polyline", "layer": SITE_LAYER, "closed": True,
+                    "points": [_xy(p) for p in model.site.boundary]})
+    if model.elements:
+        layers.append({"name": WALL_LAYER, "color": "#ffbf00", "visible": True, "locked": False})
+        out += [{"type": "polyline", "layer": WALL_LAYER, "closed": True,
+                 "points": _wall_outline(w)} for w in model.elements]
+    return layers, out
+
+
+# ---------------------------------------------------------------- import
+
+class _Importer:
+    def __init__(self, factor: float):
+        self.factor = factor
+        self.drawings: list[tuple[str, dict]] = []
+        self.skipped: Counter = Counter()
+        self.notes: Counter = Counter()
+
+    def point(self, raw, mirrored=False) -> dict:
+        x, y = raw[0] * self.factor, raw[1] * self.factor
+        if mirrored:
+            x = -x
+        if not (math.isfinite(x) and math.isfinite(y)
+                and abs(x) <= MAX_COORD_MM and abs(y) <= MAX_COORD_MM):
+            raise DxfError("coordinate_out_of_range")
+        point = {"x": math.floor(x + 0.5), "y": math.floor(y + 0.5)}
+        if abs(point["x"] - x) > 1e-6 or abs(point["y"] - y) > 1e-6:
+            self.notes["coordinates_rounded_to_mm"] += 1
+        return point
+
+    def add(self, layer: str, drawing: dict):
+        if len(self.drawings) >= MAX_DRAWINGS:
+            raise DxfError("too_many_drawings")
+        self.drawings.append((layer, drawing))
+
+    def path(self, layer: str, points: list, closed: bool, kind="polyline"):
+        clean = []
+        for p in points:
+            if not clean or clean[-1] != p:
+                clean.append(p)
+        # an open path may end where it starts; only a closed one repeats the point needlessly
+        if closed and len(clean) > 1 and clean[0] == clean[-1]:
+            clean.pop()
+        if len(clean) < 2:
+            raise DxfError("degenerate")
+        closed = closed and len(clean) >= 3
+        if len(clean) <= MAX_POLYLINE_POINTS:
+            self.add(layer, {"type": kind, "points": clean, "closed": closed})
+            return
+        self.notes["long_paths_split"] += 1
+        if closed:
+            clean.append(clean[0])
+        step = MAX_POLYLINE_POINTS - 1
+        for i in range(0, len(clean) - 1, step):
+            self.add(layer, {"type": "polyline", "points": clean[i:i + step + 1], "closed": False})
+
+    def round_shape(self, layer: str, center: dict, radius: float, angles=None):
+        size = math.floor(radius + 0.5) if math.isfinite(radius) else 0
+        if size <= 0:
+            raise DxfError("degenerate")
+        if size > MAX_COORD_MM:
+            raise DxfError("coordinate_out_of_range")
+        if abs(size - radius) > 1e-6:
+            self.notes["coordinates_rounded_to_mm"] += 1
+        if angles is None:
+            self.add(layer, {"type": "circle", "center": center, "radiusMm": size})
+            return
+        start, end = (round(a % 360, 6) % 360 for a in angles)
+        if start == end:
+            # a DXF arc with equal angles is a full circle
+            self.add(layer, {"type": "circle", "center": center, "radiusMm": size})
+            return
+        self.add(layer, {"type": "arc", "center": center, "radiusMm": size,
+                         "startDeg": start, "endDeg": end})
+
+    def bulged(self, layer: str, vertices: list, closed: bool, mirrored: bool):
+        """A polyline with arc segments becomes separate lines and arcs."""
+        self.notes["polylines_with_arcs_split"] += 1
+        pairs = list(zip(vertices, vertices[1:]))
+        if closed and len(vertices) > 1:
+            pairs.append((vertices[-1], vertices[0]))
+        sign = -1 if mirrored else 1
+        for first, second in pairs:
+            a = (sign * first[0] * self.factor, first[1] * self.factor)
+            b = (sign * second[0] * self.factor, second[1] * self.factor)
+            bulge = sign * first[2]
+            chord = math.dist(a, b)
+            if chord == 0:
+                continue
+            if abs(bulge) > 1e-9:
+                offset = chord * (1 - bulge * bulge) / (4 * bulge)
+                center = ((a[0] + b[0]) / 2 - (b[1] - a[1]) / chord * offset,
+                          (a[1] + b[1]) / 2 + (b[0] - a[0]) / chord * offset)
+                radius = math.dist(center, a)
+                if radius <= MAX_COORD_MM:
+                    angle_a, angle_b = (math.degrees(math.atan2(p[1] - center[1],
+                                                                p[0] - center[0])) for p in (a, b))
+                    angles = (angle_a, angle_b) if bulge > 0 else (angle_b, angle_a)
+                    middle = self.point((center[0] / self.factor, center[1] / self.factor))
+                    self.round_shape(layer, middle, radius, angles)
+                    continue
+                self.notes["very_large_radius_as_line"] += 1
+            start = self.point(first, mirrored)
+            end = self.point(second, mirrored)
+            if start != end:
+                self.add(layer, {"type": "line", "start": start, "end": end})
+
+    def convert(self, item: dict):
+        kind, layer = item["type"], item["layer"]
+        normal = item.get("extrusion", (0.0, 0.0, 1.0))
+        if abs(normal[0]) > 1e-9 or abs(normal[1]) > 1e-9:
+            raise DxfError("tilted_plane")
+        # only entities stored in their own plane are mirrored by a downward normal
+        mirrored = normal[2] < 0 and kind in ("lwpolyline", "circle", "arc")
+        if item.get("has_z"):
+            self.notes["3d_geometry_flattened"] += 1
+        if kind == "line":
+            start, end = (self.point(p) for p in item["points"])
+            if start == end:
+                raise DxfError("degenerate")
+            self.add(layer, {"type": "line", "start": start, "end": end})
+        elif kind in ("lwpolyline", "polyline"):
+            vertices = item["points"]
+            if any(len(v) > 2 and v[2] for v in vertices):
+                self.bulged(layer, vertices, item["closed"], mirrored)
+            else:
+                self.path(layer, [self.point(v, mirrored) for v in vertices], item["closed"])
+        elif kind in ("circle", "arc"):
+            angles = None
+            if kind == "arc":
+                angles = (item["start"], item["end"])
+                if mirrored:
+                    angles = (180 - item["end"], 180 - item["start"])
+            self.round_shape(layer, self.point(item["center"], mirrored),
+                             item["radius"] * self.factor, angles)
+        elif kind == "spline":
+            curve = recognise_curve(item, self.factor)
+            if curve:
+                points = [self.point((x / self.factor, y / self.factor)) for x, y in curve[0]]
+                self.path(layer, points, curve[1], "curve")
+            else:
+                if not item.get("flattened"):
+                    raise DxfError("unreadable_spline")
+                self.notes["curves_approximated"] += 1
+                self.path(layer, [self.point(p) for p in item["flattened"]], False)
+        elif kind == "path":
+            self.notes["curves_approximated"] += 1
+            self.path(layer, [self.point(p) for p in item["points"]], False)
+        else:
+            raise DxfError("unsupported")
+
+
+def resolve_units(insunits: int | None, override: str | None) -> tuple[str, str]:
+    if override is not None:
+        if override not in UNIT_MM:
+            raise DxfError("unknown_units")
+        return override, "user"
+    if insunits not in INSUNITS:
+        raise DxfError("units_required")
+    return INSUNITS[insunits], "file"
+
+
+def import_primitives(model: BuildingModel, layers: list, primitives: list, unit: str,
+                      new_id=lambda: f"dxf-{uuid.uuid4().hex}") -> tuple[BuildingModel, dict]:
+    """A new model with the imported drawings added; the given model is not changed."""
+    importer = _Importer(UNIT_MM[unit])
+    for item in primitives:
+        if item["type"] == "unsupported":
+            importer.skipped[item["name"]] += 1
+            continue
+        before, notes = len(importer.drawings), importer.notes.copy()
+        try:
+            importer.convert(item)
+        except DxfError as error:
+            if error.code == "too_many_drawings":
+                raise
+            del importer.drawings[before:]
+            importer.notes = notes
+            importer.skipped[f"{item['type'].upper()}:{error.code}"] += 1
+    if not importer.drawings:
+        raise DxfError("nothing_to_import")
+
+    data = model.model_dump(mode="json")
+    source = {x["name"].lower(): x for x in layers}
+    existing = {x["name"].lower(): x for x in data["layers"]}
+    taken = set(existing)
+    targets, added = {}, []
+    for layer_name, drawing in importer.drawings:
+        key = layer_name.lower()
+        if key not in targets:
+            match = existing.get(key)
+            if match and not match["locked"]:
+                targets[key] = match["id"]
+            else:
+                info = source.get(key, {})
+                base = layer_name.replace("\x00", "")[:190] or "DXF"
+                name, number = base, 2
+                while name.lower() in taken:
+                    name, number = f"{base} ({number})", number + 1
+                taken.add(name.lower())
+                layer = {"id": new_id(), "name": name,
+                         "color": info.get("color", "#e6e9ec"),
+                         "visible": info.get("visible", True),
+                         "locked": info.get("locked", False)}
+                data["layers"].append(layer)
+                added.append(name)
+                targets[key] = layer["id"]
+        data["drawings"].append({"id": new_id(), "layerId": targets[key], "levelId": None,
+                                 "locked": False, **drawing})
+    if len(data["layers"]) > MAX_LAYERS:
+        raise DxfError("too_many_layers")
+    if len(data["drawings"]) > MAX_DRAWINGS:
+        raise DxfError("too_many_drawings")
+    merged = BuildingModel.model_validate(data)
+    if check_model(merged):
+        raise DxfError("invalid_result")
+
+    xs, ys = [], []
+    for _, d in importer.drawings:
+        if "center" in d:
+            r = d["radiusMm"]
+            xs += [d["center"]["x"] - r, d["center"]["x"] + r]
+            ys += [d["center"]["y"] - r, d["center"]["y"] + r]
+        else:
+            for p in d.get("points") or [d["start"], d["end"]]:
+                xs.append(p["x"])
+                ys.append(p["y"])
+    report = {"imported": len(importer.drawings), "skipped": dict(importer.skipped),
+              "notes": dict(importer.notes), "layers_added": added,
+              "bounds_mm": [min(xs), min(ys), max(xs), max(ys)]}
+    return merged, report

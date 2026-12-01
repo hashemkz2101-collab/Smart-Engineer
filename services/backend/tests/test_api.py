@@ -229,3 +229,50 @@ def test_old_versions_are_upgraded_on_read_and_left_untouched(app, client):
     with app.state.sessions() as db:
         first = db.scalar(select(ProjectVersion.model).where(ProjectVersion.number == 1))
     assert first == old
+
+
+def test_dxf_export_preview_and_save(client):
+    headers = auth(client)
+    created = client.post("/api/v1/projects", json={"name": "P"}, headers=headers).json()
+    base = f"/api/v1/projects/{created['id']}"
+    model = client.get(base, headers=headers).json()["model"]
+    model["drawings"] = [{"id": "a", "type": "line", "layerId": "layer-0", "levelId": None,
+                          "locked": False, "start": {"x": 0, "y": 0},
+                          "end": {"x": 1000, "y": 0}}]
+    client.post(f"{base}/versions", json={"base_version": 1, "model": model}, headers=headers)
+
+    exported = client.get(f"{base}/export.dxf", headers=headers)
+    assert exported.status_code == 200
+    assert "attachment" in exported.headers["content-disposition"]
+
+    preview = client.post(f"{base}/dxf/preview", content=exported.content, headers=headers)
+    assert preview.status_code == 200, preview.text
+    body = preview.json()
+    assert (body["base_version"], body["report"]["imported"]) == (2, 1)
+    assert len(body["model"]["drawings"]) == 2
+    # a preview stores nothing
+    assert client.get(base, headers=headers).json()["current_version"] == 2
+    saved = client.post(f"{base}/versions", headers=headers,
+                        json={"base_version": 2, "model": body["model"]})
+    assert saved.status_code == 201
+
+
+def test_dxf_endpoints_refuse_bad_requests(client, monkeypatch):
+    headers = auth(client)
+    created = client.post("/api/v1/projects", json={"name": "P"}, headers=headers).json()
+    base = f"/api/v1/projects/{created['id']}"
+    other = auth(client, "b@example.com")
+    assert client.get(f"{base}/export.dxf", headers=other).status_code == 404
+    assert client.post(f"{base}/dxf/preview", content=b"x", headers=other).status_code == 404
+    assert client.get(f"{base}/export.dxf").status_code == 401
+    assert client.post(f"{base}/dxf/preview", content=b"x").status_code == 401
+
+    def refusal(content, query=""):
+        response = client.post(f"{base}/dxf/preview{query}", content=content, headers=headers)
+        return response.status_code, response.json()["detail"]
+
+    assert refusal(b"") == (422, {"code": "empty_file"})
+    assert refusal(b"no units here") == (422, {"code": "units_required"})
+    assert refusal(b"garbage", "?units=mm") == (422, {"code": "invalid_dxf"})
+    monkeypatch.setattr("app.modules.dxf_exchange.api.MAX_DXF_BYTES", 10)
+    assert refusal(b"x" * 11) == (413, "file_too_large")

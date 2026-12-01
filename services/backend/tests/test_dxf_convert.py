@@ -1,0 +1,193 @@
+"""Conversion rules between the model and DXF primitives (no DXF library needed)."""
+import json
+import math
+from pathlib import Path
+
+import pytest
+
+from app.modules.building_model.schema import BuildingModel, check_model, empty_model
+from app.modules.dxf_exchange import convert
+from app.modules.dxf_exchange.convert import DxfError
+
+
+def p(x, y):
+    return {"x": x, "y": y}
+
+
+def drawing(number, kind, layer="layer-0", **extra):
+    return {"id": f"d{number}", "type": kind, "layerId": layer, "levelId": None,
+            "locked": False, **extra}
+
+
+def sample() -> BuildingModel:
+    data = empty_model()
+    data["drawings"] = [
+        drawing(1, "line", start=p(0, 0), end=p(1000, 500)),
+        drawing(2, "polyline", points=[p(0, 0), p(4000, 0), p(4000, 3000)], closed=True),
+        drawing(3, "circle", center=p(100, 200), radiusMm=50),
+        drawing(4, "arc", center=p(-100, 0), radiusMm=700, startDeg=350.0, endDeg=20.5),
+        drawing(5, "curve", points=[p(0, 0), p(1000, 700), p(2000, -100), p(3500, 0)],
+                closed=False),
+        drawing(6, "curve", points=[p(0, 0), p(1000, 0), p(1000, 1000), p(0, 1000)],
+                closed=True),
+        drawing(7, "curve", points=[p(0, 0), p(10, 10)], closed=False),
+        # open shapes that end where they start must stay open
+        drawing(8, "curve", points=[p(0, 0), p(900, 0), p(900, 900), p(0, 0)], closed=False),
+        drawing(9, "polyline", points=[p(0, 0), p(900, 0), p(900, 900), p(0, 0)], closed=False),
+    ]
+    return BuildingModel.model_validate(data)
+
+
+def geometry(drawings) -> list:
+    return [{k: v for k, v in d.items() if k not in ("id", "layerId", "levelId", "locked")}
+            for d in drawings]
+
+
+def convert_one(item, unit="mm"):
+    model, report = convert.import_primitives(
+        BuildingModel.model_validate(empty_model()), [], [{"layer": "A", **item}], unit)
+    return geometry(model.model_dump(mode="json")["drawings"]), report
+
+
+def test_round_trip_through_primitives_keeps_every_drawing():
+    original = sample()
+    layers, primitives = convert.model_to_primitives(original)
+    empty = BuildingModel.model_validate(empty_model())
+    result, report = convert.import_primitives(empty, layers, primitives, "mm")
+    assert report["skipped"] == {} and report["notes"] == {}
+    assert geometry(result.model_dump(mode="json")["drawings"]) == \
+        geometry(original.model_dump(mode="json")["drawings"])
+    assert check_model(result) == []
+
+
+def test_import_adds_to_a_copy_and_reuses_unlocked_layers():
+    model = sample()
+    before = model.model_dump(mode="json")
+    layers, primitives = convert.model_to_primitives(model)
+    merged, report = convert.import_primitives(model, layers, primitives, "mm")
+    assert model.model_dump(mode="json") == before
+    assert report["layers_added"] == [] and len(merged.drawings) == 18
+    locked = BuildingModel.model_validate(
+        {**before, "layers": [{**before["layers"][0], "locked": True}]})
+    merged, report = convert.import_primitives(locked, layers, primitives, "mm")
+    assert len(report["layers_added"]) == 1
+    assert all(d.layerId != "layer-0" for d in merged.drawings[9:])
+
+
+def test_curve_formula_matches_the_typescript_engine():
+    engine = Path(__file__).parents[3] / "packages/cad-engine/src/primitives.ts"
+    source = engine.read_text("utf-8")
+    for line in ("c1: { x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6 }",
+                 "c2: { x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6 }"):
+        assert line in source
+
+
+def test_layer_names_are_made_legal_and_unique():
+    data = empty_model()
+    base = data["layers"][0]
+    data["layers"] = [{**base, "id": str(i), "name": name}
+                      for i, name in enumerate(["a/b", "A_B", "0", "SE-SITE", "دیوارها"])]
+    layers, _ = convert.model_to_primitives(BuildingModel.model_validate(data))
+    assert [x["name"] for x in layers] == ["a_b", "A_B_2", "0_2", "SE-SITE_2", "دیوارها"]
+
+
+def test_site_and_walls_are_exported_as_closed_outlines():
+    data = empty_model()
+    data["site"]["boundary"] = [p(0, 0), p(10000, 0), p(10000, 8000)]
+    data["levels"] = [{"id": "g", "name": "G", "elevationMm": 0}]
+    data["elements"] = [{"id": "w", "type": "wall", "levelId": "g", "locked": False,
+                         "approval": "unapproved", "start": p(0, 0), "end": p(4000, 0),
+                         "thicknessMm": 200, "heightMm": 3000}]
+    _, primitives = convert.model_to_primitives(BuildingModel.model_validate(data))
+    assert [x["layer"] for x in primitives] == ["SE-SITE", "SE-WALLS"]
+    assert primitives[1]["points"] == [(0, 100), (4000, 100), (4000, -100), (0, -100)]
+
+
+@pytest.mark.parametrize("unit,expected", [("mm", 2), ("cm", 20), ("m", 2000), ("in", 51),
+                                           ("ft", 610)])
+def test_units_scale_coordinates(unit, expected):
+    result, _ = convert_one({"type": "line", "points": [(0, 0), (2, 0)]}, unit)
+    assert result[0]["end"] == p(expected, 0)
+
+
+def test_units_are_never_guessed():
+    for insunits in (None, 0, 3, 99):
+        with pytest.raises(DxfError, match="units_required"):
+            convert.resolve_units(insunits, None)
+    assert convert.resolve_units(6, None) == ("m", "file")
+    assert convert.resolve_units(0, "cm") == ("cm", "user")
+    with pytest.raises(DxfError, match="unknown_units"):
+        convert.resolve_units(4, "yard")
+    assert convert.declared_insunits(b"  9\r\n$INSUNITS\r\n 70\r\n     6\r\n") == 6
+    assert convert.declared_insunits(b"0\nEOF\n") is None
+
+
+@pytest.mark.parametrize("bulge", [0.4142135623730951, -0.4142135623730951, 1.0, -2.0])
+def test_bulge_becomes_the_matching_arc(bulge):
+    result, report = convert_one({"type": "lwpolyline", "closed": False,
+                                  "points": [(0, 0, bulge), (2000, 0, 0)]})
+    arc = result[0]
+    assert report["notes"]["polylines_with_arcs_split"] == 1 and arc["type"] == "arc"
+    sweep = (arc["endDeg"] - arc["startDeg"]) % 360
+    assert sweep == pytest.approx(abs(4 * math.degrees(math.atan(bulge))), abs=1e-4)
+    middle = math.radians(arc["startDeg"] + sweep / 2)
+    x = arc["center"]["x"] + arc["radiusMm"] * math.cos(middle)
+    y = arc["center"]["y"] + arc["radiusMm"] * math.sin(middle)
+    # a positive bulge runs counter-clockwise, so it passes below a chord going right
+    assert (x, y) == (pytest.approx(1000, abs=2), pytest.approx(-bulge * 1000, abs=2))
+
+
+def test_downward_normal_is_mirrored():
+    down = (0.0, 0.0, -1.0)
+    result, _ = convert_one({"type": "arc", "center": (1000, 0, 0), "radius": 100,
+                             "start": 0, "end": 90, "extrusion": down})
+    assert result[0] == {"type": "arc", "center": p(-1000, 0), "radiusMm": 100,
+                         "startDeg": 90, "endDeg": 180}
+    result, _ = convert_one({"type": "lwpolyline", "closed": False, "extrusion": down,
+                             "points": [(0, 0, 1.0), (2000, 0, 0)]})
+    assert result[0]["center"] == p(-1000, 0)
+    middle = (result[0]["startDeg"] + 90) % 360
+    assert middle == pytest.approx(270)
+
+
+def test_losses_are_reported_not_hidden():
+    items = [
+        {"type": "line", "layer": "A", "points": [(0, 0), (0.2, 0)]},
+        {"type": "line", "layer": "A", "points": [(0, 0), (1e12, 0)]},
+        {"type": "line", "layer": "A", "points": [(0, 0), (float("nan"), 0)]},
+        {"type": "circle", "layer": "A", "center": (0, 0, 0), "radius": 5,
+         "extrusion": (1.0, 0.0, 0.0)},
+        {"type": "unsupported", "layer": "A", "name": "TEXT"},
+        {"type": "line", "layer": "A", "points": [(0, 0), (10.4, 0)], "has_z": True},
+    ]
+    model, report = convert.import_primitives(
+        BuildingModel.model_validate(empty_model()), [], items, "mm")
+    assert report["imported"] == 1 and len(model.drawings) == 1
+    assert report["skipped"] == {"LINE:degenerate": 1, "LINE:coordinate_out_of_range": 2,
+                                 "CIRCLE:tilted_plane": 1, "TEXT": 1}
+    assert report["notes"] == {"coordinates_rounded_to_mm": 1, "3d_geometry_flattened": 1}
+    json.dumps(report)
+
+
+def test_foreign_spline_is_approximated():
+    result, report = convert_one({
+        "type": "spline", "degree": 2, "controls": [(0, 0), (5, 9), (10, 0)], "knots": [],
+        "rational": False, "flattened": [(0, 0), (5, 4), (10, 0)]})
+    assert result[0]["type"] == "polyline" and report["notes"]["curves_approximated"] == 1
+
+
+def test_long_paths_are_split_without_losing_points():
+    points = [(i, i % 2) for i in range(12_001)]
+    result, report = convert_one({"type": "path", "points": points})
+    assert report["notes"]["long_paths_split"] == 1
+    assert [len(d["points"]) for d in result] == [5000, 5000, 2003]
+    assert result[0]["points"][-1] == result[1]["points"][0]
+
+
+def test_nothing_usable_and_too_much_are_refused():
+    with pytest.raises(DxfError, match="nothing_to_import"):
+        convert_one({"type": "unsupported", "name": "HATCH"})
+    line = {"type": "line", "layer": "A", "points": [(0, 0), (1, 0)]}
+    with pytest.raises(DxfError, match="too_many_drawings"):
+        convert.import_primitives(
+            BuildingModel.model_validate(empty_model()), [], [line] * 20_001, "mm")

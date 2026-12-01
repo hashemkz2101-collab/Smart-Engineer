@@ -4,6 +4,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
 from app.config import Settings
+from app.modules.dxf_exchange.api import router as dxf
 from app.modules.project_core.api import router as projects
 from app.modules.user_management.api import router as auth
 from app.modules.user_management.mailer import build_mailer
@@ -22,6 +23,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                            allow_methods=["*"], allow_headers=["Authorization", "Content-Type"])
     app.include_router(auth, prefix="/api/v1")
     app.include_router(projects, prefix="/api/v1")
+    app.include_router(dxf, prefix="/api/v1")
 
     @app.get("/health")
     def health():
