@@ -25,6 +25,20 @@ jobs:
       - name: Generated API types are up to date
         run: npm run gen:api && git diff --exit-code packages/api-client/src/types.gen.ts
 
+  skills:
+    name: Agent skills (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: scripts/ci-run.sh python scripts/validate_skills.py
+      - run: scripts/ci-run.sh python -m unittest discover -s tests/skills -v
+
   backend:
     name: Backend (Python + PostgreSQL)
     runs-on: ubuntu-latest
