@@ -1,0 +1,7 @@
+{
+  "meta": {"source": null, "date": null, "jurisdiction": null},
+  "rooms": {
+    "living": {"min_area_m2": null, "min_clear_width_mm": null},
+    "bedroom": {"min_area_m2": null, "min_clear_width_mm": null}
+  }
+}

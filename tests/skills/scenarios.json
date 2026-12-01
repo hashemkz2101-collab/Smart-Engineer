@@ -1,0 +1,10 @@
+{
+  "purpose": "Activation scenarios. 'expected' must load; 'allowed' may load; any other skill is a miss.",
+  "scenarios": [
+    {"id": "architecture", "prompt": "برای اضافه‌کردن ماژول نگه‌داری فایل‌های پروژه، مرز ماژول‌ها، وابستگی‌ها و طراحی API را پیشنهاد بده؛ فعلاً کدی ننویس.", "expected": ["software-architecture"], "allowed": ["smart-engineer-core", "backend-engineering"]},
+    {"id": "cad-drawing", "prompt": "خروجی DXF از دیوارها و لایه‌های نقشه اضافه کن، واحد میلی‌متر حفظ شود و رفت‌وبرگشت بررسی شود.", "expected": ["cad-bim-engineering"], "allowed": ["smart-engineer-core", "backend-engineering", "testing-debugging"]},
+    {"id": "ai-routing", "prompt": "می‌خواهم Qwen API و Claude را وصل کنم تا برای هر کار مدل مناسب انتخاب شود و مصرف و هزینه ثبت شود.", "expected": ["ai-orchestration"], "allowed": ["smart-engineer-core", "software-architecture", "backend-engineering"]},
+    {"id": "floor-plan", "prompt": "برای زمین ۱۰ در ۲۰ متر دو گزینه پلان دوخوابه پیشنهاد بده و ابعاد اتاق‌ها را کنترل کن.", "expected": ["architectural-design"], "allowed": ["smart-engineer-core", "cad-bim-engineering"]},
+    {"id": "unrelated", "prompt": "یک پیام کوتاه تبریک سال نو برای همکارم بنویس.", "expected": [], "allowed": []}
+  ]
+}
