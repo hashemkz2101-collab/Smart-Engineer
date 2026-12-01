@@ -68,12 +68,12 @@
 - CI: `.github/workflows/ci.yml`
 
 - CI روی `main` پس از ادغام PR ۹ (`161be5f`، 2026-12-01): هر پنج job موفق (مدل، Backend، وب، ویندوز، مرورگر).
-- افزودن job آزمون Skillها: شاخه `ci/agent-skills-checks`؛ نتیجه آن در Pull Request همان شاخه.
+- افزودن job آزمون Skillها: شاخه `ci/agent-skills-checks`؛ PR ۱۰، هر هفت job روی `652254b` موفق؛ منتظر تصمیم مالک برای ادغام.
 
 ## وضعیت بسته Skillها (نسخه 1.0.0)
 - ۱۰ Skill در `.claude/skills/`؛ ابزارها: `scripts/validate_skills.py`، `package_skills.py`، `sync_skills.py`؛ `CLAUDE.md`؛ مستندات `docs/ai/`. کد محصول تغییر نکرده است.
 - آزمون (2026-12-01، لینوکس): اعتبارسنجی بدون خطا؛ ۲۹ آزمون Skill روی Python 3.11، 3.12 و 3.13 موفق؛ `claude plugin validate --strict` (CLI 2.1.332) موفق؛ ۴۸ آزمون مدل و امنیت Backend موفق.
-- اجرانشده: آزمون TypeScript، ساخت وب، Ruff، آزمون API، آزمون مرورگر (وابستگی نصب نبود یا سرور لازم بود)؛ ویندوز؛ بارگذاری در Claude.ai.
+- محلی اجرا نشده بود: آزمون TypeScript، ساخت وب، Ruff، آزمون API و مرورگر (در CI موفق). آزموده‌نشده: بارگذاری در Claude.ai.
 - آزمون فعال‌سازی فقط شبیه‌سازی بود؛ جزئیات و کارهای باقی‌مانده: `docs/ai/SKILLS_TEST_REPORT.md`.
 - CI: job `skills` اعتبارسنجی و آزمون Skillها را روی لینوکس و ویندوز (Python 3.12) اجرا می‌کند.
 
