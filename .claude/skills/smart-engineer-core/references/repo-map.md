@@ -1,6 +1,6 @@
 # Repository map
 
-Verified at commit `6476d73` (2026-11-29). Re-check with the snapshot script before relying on it.
+Verified at commit `6476d73` (2026-11-29), DXF added afterwards (2026-12-01). Re-check with the snapshot script before relying on it.
 
 | Path | Content |
 |---|---|
@@ -15,14 +15,14 @@ Verified at commit `6476d73` (2026-11-29). Re-check with the snapshot script bef
 | `tests/e2e` | Playwright browser test |
 | `docs/MASTER_ROADMAP_AND_ARCHITECTURE.md` | Roadmap and recorded owner decisions |
 
-Backend modules present: `user_management`, `project_core`, `building_model`.
+Backend modules present: `user_management`, `project_core`, `building_model`, `dxf_exchange`.
 
 ## Web and Windows
 
 One UI and one set of packages serve both. Do not fork logic per platform. Anything that needs a
 server process, a Node runtime or server rendering breaks the static export.
 
-## Not present at that commit
+## Not present
 
-3D view, DXF/DWG/IFC/PDF handling, dimensions, text, automatic design, takeoff, cost, AI gateway
+3D view, DXF user interface, DWG/IFC/PDF handling, dimensions, text, automatic design, takeoff, cost, AI gateway
 or any AI code, `docs/PRODUCT_SPEC.md`, a `LICENSE` file.

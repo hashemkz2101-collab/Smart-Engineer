@@ -46,6 +46,22 @@ export type CurveDrawing = {
   type: "curve";
 };
 
+export type DxfPreview = {
+  base_version: number;
+  model: BuildingModel;
+  report: DxfReport;
+};
+
+export type DxfReport = {
+  bounds_mm: Array<number>;
+  imported: number;
+  layers_added: Array<string>;
+  notes: Record<string, unknown>;
+  skipped: Record<string, unknown>;
+  units: string;
+  units_source: string;
+};
+
 export type EmailIn = {
   email: string;
 };

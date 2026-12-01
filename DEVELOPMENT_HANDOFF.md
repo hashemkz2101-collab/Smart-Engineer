@@ -1,6 +1,6 @@
 # DEVELOPMENT_HANDOFF — SMART ENGINEER
 
-آخرین به‌روزرسانی: 2026-12-01 (وقت تهران) — سیستم Skillها در `main` (PR ۹)؛ آزمون Skillها در CI
+آخرین به‌روزرسانی: 2026-12-01 (وقت تهران) — PR ۱۰ ادغام شد؛ DXF بخش سرور در PR ۱۱
 **پیش از هر کاری این فایل را بخوان، سپس وضعیت واقعی Git را بررسی کن.**
 
 ## ۱. معرفی محصول
@@ -63,12 +63,12 @@
 
 ## ۴. وضعیت GitHub
 - مخزن: https://github.com/hashemkz2101-collab/Smart-Engineer (عمومی) — شاخه اصلی: `main`
-- ادغام‌شده: Pull Request ۱ تا ۷؛ Pull Request ۸ (`feat/cad-tools`)؛ Pull Request ۹ (`feat/agent-skills`، ادغام `161be5f`، 2026-12-01). آخرین Commit: `git log origin/main -1`
+- ادغام‌شده: Pull Request ۱ تا ۷؛ Pull Request ۸ (`feat/cad-tools`)؛ Pull Request ۹ (`feat/agent-skills`، ادغام `161be5f`، 2026-12-01)؛ Pull Request ۱۰ (`ci/agent-skills-checks`، ادغام `3c56725`، 2026-12-01). آخرین Commit: `git log origin/main -1`
 - Migration دیتابیس: فقط `0001`. مدل ساختمان نسخه ۳ نیازی به تغییر جدول ندارد؛ نسخه‌های ذخیره‌شده بازنویسی نمی‌شوند.
 - CI: `.github/workflows/ci.yml`
 
 - CI روی `main` پس از ادغام PR ۹ (`161be5f`، 2026-12-01): هر پنج job موفق (مدل، Backend، وب، ویندوز، مرورگر).
-- افزودن job آزمون Skillها: شاخه `ci/agent-skills-checks`؛ PR ۱۰، هر هفت job روی `652254b` موفق؛ منتظر تصمیم مالک برای ادغام.
+- افزودن job آزمون Skillها: شاخه `ci/agent-skills-checks`؛ PR ۱۰، توسط مالک ادغام شد؛ CI روی `main` (`3c56725`) موفق.
 
 ## وضعیت بسته Skillها (نسخه 1.0.0)
 - ۱۰ Skill در `.claude/skills/`؛ ابزارها: `scripts/validate_skills.py`، `package_skills.py`، `sync_skills.py`؛ `CLAUDE.md`؛ مستندات `docs/ai/`. کد محصول تغییر نکرده است.
@@ -86,7 +86,12 @@
 3. انتخاب پنجره‌ای، ویرایش گیره‌ای، مدیریت طبقات، ذخیره خودکار (پیش‌نویس سمت سرور).
 4. چاپ و PDF مقیاس‌دار.
 
-پیش از آن: مالک Pull Request شاخه `ci/agent-skills-checks` را بازبینی و درباره ادغام تصمیم بگیرد.
+### DXF (کار شماره ۱، شاخه `feat/dxf-exchange`، PR ۱۱) — بخش سرور؛ بدون رابط کاربری
+- نوشته‌شده: ماژول `app/modules/dxf_exchange`؛ `GET /projects/{id}/export.dxf`؛ `POST /projects/{id}/dxf/preview?units=` (چیزی ذخیره نمی‌کند؛ مدل پیشنهادی و گزارش برمی‌گرداند)؛ وابستگی `ezdxf==1.4.5`.
+- آزموده (CI، 2026-12-01، `2d91a93`): تبدیل، فایل واقعی با ezdxf 1.4.5 و API؛ ۹۱ آزمون Backend موفق، تنها شکست آزمون قرارداد بود که قرارداد در Commit بعدی ثبت شد.
+- **آزموده‌نشده:** بازکردن خروجی در نرم‌افزار CAD دیگر؛ فایل‌های DXF واقعی ساخت نرم‌افزارهای دیگر؛ فایل بزرگ و زمان پردازش.
+- باقی‌مانده: متدهای `api-client` (نوع‌ها تولید شده‌اند)؛ رابط وب (دکمه خروجی، ورود، تأیید واحد و لایه‌ها).
+- محدودیت: فقط DXF متنی تا ۵ مگابایت؛ متن، اندازه‌گذاری و Hatch وارد نمی‌شوند؛ طبقه و شناسه‌ها در خروجی حفظ نمی‌شوند؛ دیوار و مرز زمین پس از ورود فقط خط ترسیمی‌اند.
 کار متوقف: ارزیابی مخزن‌های `TangSY/aedifex` و `datadrivenconstruction/OpenConstructionDesign` (ناتمام).
 
 آزمون محلی: `npm ci && npm test && npm run build:web` ؛ Backend طبق `services/backend/README.md`.

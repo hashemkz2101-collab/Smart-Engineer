@@ -301,6 +301,83 @@
         "title": "CurveDrawing",
         "type": "object"
       },
+      "DxfPreview": {
+        "description": "The proposed model. The client saves it with the normal save request after review.",
+        "properties": {
+          "base_version": {
+            "title": "Base Version",
+            "type": "integer"
+          },
+          "model": {
+            "$ref": "#/components/schemas/BuildingModel"
+          },
+          "report": {
+            "$ref": "#/components/schemas/DxfReport"
+          }
+        },
+        "required": [
+          "base_version",
+          "model",
+          "report"
+        ],
+        "title": "DxfPreview",
+        "type": "object"
+      },
+      "DxfReport": {
+        "properties": {
+          "bounds_mm": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Bounds Mm",
+            "type": "array"
+          },
+          "imported": {
+            "title": "Imported",
+            "type": "integer"
+          },
+          "layers_added": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Layers Added",
+            "type": "array"
+          },
+          "notes": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Notes",
+            "type": "object"
+          },
+          "skipped": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Skipped",
+            "type": "object"
+          },
+          "units": {
+            "title": "Units",
+            "type": "string"
+          },
+          "units_source": {
+            "title": "Units Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "units",
+          "units_source",
+          "imported",
+          "skipped",
+          "notes",
+          "layers_added",
+          "bounds_mm"
+        ],
+        "title": "DxfReport",
+        "type": "object"
+      },
       "EmailIn": {
         "properties": {
           "email": {
@@ -1479,6 +1556,126 @@
         "summary": "Rename",
         "tags": [
           "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/dxf/preview": {
+      "post": {
+        "operationId": "preview_dxf_api_v1_projects__project_id__dxf_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "units",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 10,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Units"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/dxf": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DxfPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Preview Dxf",
+        "tags": [
+          "dxf"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/export.dxf": {
+      "get": {
+        "operationId": "export_dxf_api_v1_projects__project_id__export_dxf_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/dxf": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Export Dxf",
+        "tags": [
+          "dxf"
         ]
       }
     },
