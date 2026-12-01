@@ -1,11 +1,11 @@
 # File formats
 
-None is implemented. Library names are candidates: confirm current license, version and abilities,
+Only DXF is implemented (backend). Other library names are candidates: confirm current license, version and abilities,
 and record the evaluation, before adding one.
 
 | Format | Candidate | Notes |
 |---|---|---|
-| DXF | `ezdxf` (Python) | Planned next in the roadmap. Test units, layers, arcs, round trip |
+| DXF | `ezdxf` (Python, MIT) | In `repo:services/backend/app/modules/dxf_exchange`: export and import preview, text DXF only. No web UI; not checked in a CAD program |
 | DWG | none chosen | Closed format. Evaluate licensed SDKs, open converters (check copyleft terms) and DXF-only; owner decides. Do not promise DWG |
 | IFC | `IfcOpenShell` | Check license obligations; validate with an independent IFC viewer |
 | PDF output | a PDF drawing library | Vector, true scale, page size, Persian shaping and RTL |
