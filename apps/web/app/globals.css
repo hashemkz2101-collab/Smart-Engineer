@@ -53,3 +53,13 @@ li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0
   .editor .workspace { grid-template-columns: 1fr; grid-template-rows: 60vh auto auto; }
   .editor .canvas-area { grid-row: 1; }
 }
+
+.modal { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: #000a; }
+.modal-body { width: min(32rem, 92vw); max-height: 90vh; overflow: auto; box-sizing: border-box; padding: 0.5rem 1.25rem 1rem;
+  background: #1b2026; border: 1px solid #3a444e; border-radius: 8px; line-height: 1.8; }
+.modal select { display: block; width: 100%; padding: 0.4rem; font: inherit; background: #1e242b; color: inherit;
+  border: 1px solid #3a444e; border-radius: 6px; }
+.modal .actions { display: flex; gap: 0.5rem; }
+.modal [role="alert"] { color: #ff8a8a; }
+.editor .modal button { background: #e6aa3c; color: #14181d; padding: 0.25rem 1rem; }
+.editor .modal button:last-child { background: #2a323a; color: #e6e9ec; }

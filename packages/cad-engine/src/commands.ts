@@ -134,6 +134,11 @@ export function execute(h: History, c: Command): History {
   return { past: [...h.past, h.present].slice(-HISTORY_LIMIT), present, future: [] };
 }
 
+/** Replaces the model in one undoable step (for example after an import the user confirmed). */
+export function replaceModel(h: History, present: BuildingModel): History {
+  return { past: [...h.past, h.present].slice(-HISTORY_LIMIT), present, future: [] };
+}
+
 export function undo(h: History): History {
   const previous = h.past[h.past.length - 1];
   if (!previous) return h;
