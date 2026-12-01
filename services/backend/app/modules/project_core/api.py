@@ -78,6 +78,14 @@ def _version(db: Session, p: Project, number: int) -> ProjectVersion:
     return row
 
 
+def _unearned_approvals(new: dict, current: dict) -> bool:
+    """A client may not approve a wall by itself: "approved" is only kept for a wall that the
+    server already holds as approved with the same geometry. Approving is a separate step."""
+    held = {e["id"]: e for e in current.get("elements", []) if e.get("approval") == "approved"}
+    return any(e.get("approval") == "approved" and held.get(e["id"]) != e
+               for e in new.get("elements", []))
+
+
 def _append(db: Session, p: Project, base_version: int, model: dict) -> dict:
     """Optimistic concurrency: a save based on an old version is refused, never merged silently."""
     if base_version != p.current_version:
@@ -153,7 +161,10 @@ def save(project_id: uuid.UUID, body: SaveIn, user: User = Depends(current_user)
     if errors:
         raise HTTPException(422, {"code": "invalid_model", "errors": errors})
     p = _owned(db, project_id, user, lock=True)
-    return _append(db, p, body.base_version, body.model.model_dump(mode="json"))
+    new = body.model.model_dump(mode="json")
+    if _unearned_approvals(new, _version(db, p, p.current_version).model):
+        raise HTTPException(422, {"code": "approval_not_allowed"})
+    return _append(db, p, body.base_version, new)
 
 
 @router.get("/{project_id}/versions",
