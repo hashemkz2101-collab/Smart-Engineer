@@ -1,6 +1,6 @@
 # Git and CI
 
-CI is `.github/workflows/ci.yml`: jobs `model`, `backend`, `web`, `windows`, `e2e`, on pushes to
+CI is `.github/workflows/ci.yml`: jobs `model`, `skills` (Linux and Windows), `backend`, `web`, `windows`, `e2e`, on pushes to
 `main`, pull requests and manual start. `repo:scripts/ci-run.sh` exposes failing output as annotations.
 
 ## Review checklist

@@ -1,6 +1,6 @@
 # DEVELOPMENT_HANDOFF — SMART ENGINEER
 
-آخرین به‌روزرسانی: 2026-12-01 (وقت تهران) — سیستم Skillها (شاخه `feat/agent-skills`، هنوز در `main` ادغام نشده)
+آخرین به‌روزرسانی: 2026-12-01 (وقت تهران) — سیستم Skillها در `main` (PR ۹)؛ آزمون Skillها در CI
 **پیش از هر کاری این فایل را بخوان، سپس وضعیت واقعی Git را بررسی کن.**
 
 ## ۱. معرفی محصول
@@ -63,18 +63,19 @@
 
 ## ۴. وضعیت GitHub
 - مخزن: https://github.com/hashemkz2101-collab/Smart-Engineer (عمومی) — شاخه اصلی: `main`
-- ادغام‌شده: Pull Request ۱ تا ۷؛ Pull Request ۸ (`feat/cad-tools`). آخرین Commit: `git log origin/main -1`
+- ادغام‌شده: Pull Request ۱ تا ۷؛ Pull Request ۸ (`feat/cad-tools`)؛ Pull Request ۹ (`feat/agent-skills`، ادغام `161be5f`، 2026-12-01). آخرین Commit: `git log origin/main -1`
 - Migration دیتابیس: فقط `0001`. مدل ساختمان نسخه ۳ نیازی به تغییر جدول ندارد؛ نسخه‌های ذخیره‌شده بازنویسی نمی‌شوند.
 - CI: `.github/workflows/ci.yml`
 
-- سیستم Skillها با اجازه مالک (2026-12-01) روی شاخه `feat/agent-skills` Commit و Push شد (پایه: `6476d73`). Pull Request و ادغام انجام نشده و اجازه جداگانه می‌خواهد.
+- CI روی `main` پس از ادغام PR ۹ (`161be5f`، 2026-12-01): هر پنج job موفق (مدل، Backend، وب، ویندوز، مرورگر).
+- افزودن job آزمون Skillها: شاخه `ci/agent-skills-checks`؛ PR ۱۰، هر هفت job روی `652254b` موفق؛ منتظر تصمیم مالک برای ادغام.
 
 ## وضعیت بسته Skillها (نسخه 1.0.0)
 - ۱۰ Skill در `.claude/skills/`؛ ابزارها: `scripts/validate_skills.py`، `package_skills.py`، `sync_skills.py`؛ `CLAUDE.md`؛ مستندات `docs/ai/`. کد محصول تغییر نکرده است.
 - آزمون (2026-12-01، لینوکس): اعتبارسنجی بدون خطا؛ ۲۹ آزمون Skill روی Python 3.11، 3.12 و 3.13 موفق؛ `claude plugin validate --strict` (CLI 2.1.332) موفق؛ ۴۸ آزمون مدل و امنیت Backend موفق.
-- اجرانشده: آزمون TypeScript، ساخت وب، Ruff، آزمون API، آزمون مرورگر (وابستگی نصب نبود یا سرور لازم بود)؛ ویندوز؛ بارگذاری در Claude.ai.
+- محلی اجرا نشده بود: آزمون TypeScript، ساخت وب، Ruff، آزمون API و مرورگر (در CI موفق). آزموده‌نشده: بارگذاری در Claude.ai.
 - آزمون فعال‌سازی فقط شبیه‌سازی بود؛ جزئیات و کارهای باقی‌مانده: `docs/ai/SKILLS_TEST_REPORT.md`.
-- Skillها هنوز در CI اجرا نمی‌شوند.
+- CI: job `skills` اعتبارسنجی و آزمون Skillها را روی لینوکس و ویندوز (Python 3.12) اجرا می‌کند.
 
 ## ۵. مرحله فعلی
 - **فاز ۳: هندسه و CAD** (بخش‌های ۱ و ۲ انجام شد؛ معیار پذیرش فاز هنوز کامل نیست: آزمون همه ابزارهای بند ۹، رفت‌وبرگشت DXF، بازشدن یکسان پروژه در وب و ویندوز).
@@ -85,7 +86,7 @@
 3. انتخاب پنجره‌ای، ویرایش گیره‌ای، مدیریت طبقات، ذخیره خودکار (پیش‌نویس سمت سرور).
 4. چاپ و PDF مقیاس‌دار.
 
-پیش از آن: مالک شاخه `feat/agent-skills` را بازبینی کند و درباره Pull Request و ادغام تصمیم بگیرد.
+پیش از آن: مالک Pull Request شاخه `ci/agent-skills-checks` را بازبینی و درباره ادغام تصمیم بگیرد.
 کار متوقف: ارزیابی مخزن‌های `TangSY/aedifex` و `datadrivenconstruction/OpenConstructionDesign` (ناتمام).
 
 آزمون محلی: `npm ci && npm test && npm run build:web` ؛ Backend طبق `services/backend/README.md`.
