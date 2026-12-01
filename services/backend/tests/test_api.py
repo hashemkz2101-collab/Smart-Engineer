@@ -170,6 +170,28 @@ def test_project_versions_and_restore(client):
     assert numbers == [3, 2, 1]
 
 
+def wall(approval="unapproved", end=3000):
+    return {"id": "w1", "type": "wall", "levelId": "l0", "locked": False, "approval": approval,
+            "start": {"x": 0, "y": 0}, "end": {"x": end, "y": 0}, "thicknessMm": 200, "heightMm": 2800}
+
+
+def test_client_cannot_approve_a_wall(client):
+    headers = auth(client)
+    pid = client.post("/api/v1/projects", headers=headers, json={"name": "x"}).json()["id"]
+    url = f"/api/v1/projects/{pid}/versions"
+
+    def save(base, element):
+        model = model_with_site()
+        model["elements"] = [element]
+        return client.post(url, headers=headers, json={"base_version": base, "model": model})
+
+    refused = save(1, wall("approved"))
+    assert refused.status_code == 422 and refused.json()["detail"]["code"] == "approval_not_allowed"
+    assert client.get(f"/api/v1/projects/{pid}", headers=headers).json()["current_version"] == 1
+    assert save(1, wall()).status_code == 201
+    assert save(2, wall("approved")).status_code == 422  # flipping the flag is not allowed either
+
+
 def test_invalid_model_is_not_saved(client):
     headers = auth(client)
     pid = client.post("/api/v1/projects", headers=headers, json={"name": "x"}).json()["id"]
