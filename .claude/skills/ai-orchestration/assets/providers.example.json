@@ -1,0 +1,18 @@
+{
+  "providers": [
+    {"id": "claude", "type": "anthropic", "enabled": false, "model": "SET_FROM_CONFIG",
+     "base_url": "SET_FROM_CONFIG", "api_key_env": "SE_AI_CLAUDE_API_KEY",
+     "region_policy_checked_on": null, "capabilities": {"tools": {"verified_on": null}}},
+    {"id": "qwen-api", "type": "qwen_api", "enabled": false, "model": "SET_FROM_CONFIG",
+     "base_url": "SET_FROM_CONFIG", "api_key_env": "SE_AI_QWEN_API_KEY",
+     "capabilities": {"tools": {"verified_on": null}}},
+    {"id": "qwen-local", "type": "qwen_local", "enabled": false, "model": "SET_FROM_CONFIG",
+     "base_url": "http://127.0.0.1:8001", "api_key_env": null,
+     "capabilities": {"tools": {"verified_on": null}}}
+  ],
+  "routing": {
+    "chat": {"order": ["qwen-local", "qwen-api", "claude"], "requires": []},
+    "design_proposal": {"order": ["qwen-local", "qwen-api"], "requires": ["tools"],
+                        "sensitive": true, "independent_validation": true}
+  }
+}
