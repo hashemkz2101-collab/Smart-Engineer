@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkModel, emptyModel, type BuildingModel, type Drawing, type Point } from "@smart-engineer/building-model";
 import {
-  CadError, HISTORY_LIMIT, applyCommand, boundsOf, createHistory, execute, finish, fit, gridStep,
+  CadError, HISTORY_LIMIT, replaceModel, applyCommand, boundsOf, createHistory, execute, finish, fit, gridStep,
   normaliseNumberText, ortho, parseCoordinate, parseLength, pick, redo, snap, toScreen, toWorld,
   toolClick, undo, zoomAt, pan, type Command, type ToolContext, type ToolName,
 } from "../src/index.js";
@@ -186,4 +186,15 @@ test("move and copy tools use the selection", () => {
   assert.deepEqual(applyCommand(m, moved).drawings[0], line("a", P(0, 100), P(1000, 100)));
   const copied = draw("copy", [P(0, 0), P(0, 100)], context(["a"])).commands[0]!;
   assert.equal(applyCommand(m, copied).drawings.length, 2);
+});
+
+test("replaceModel is one undoable step and clears redo", () => {
+  const h0 = createHistory(emptyModel());
+  const replaced = { ...h0.present, site: { ...h0.present.site, northAngleDeg: 10 } };
+  const h1 = replaceModel(h0, replaced);
+  assert.equal(h1.present, replaced);
+  assert.equal(h1.past.length, 1);
+  const back = undo(h1);
+  assert.equal(back.present, h0.present);
+  assert.equal(replaceModel(back, replaced).future.length, 0);
 });

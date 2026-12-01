@@ -33,6 +33,8 @@ test("every client call exists in the API contract", async () => {
     saveVersion: () => client.saveVersion("ID", 1, {} as BuildingModel),
     deleteProject: () => client.deleteProject("ID"),
     undeleteProject: () => client.undeleteProject("ID"),
+    exportDxf: () => client.exportDxf("ID"),
+    previewDxf: () => client.previewDxf("ID", new Blob(["x"])),
   };
   for (const call of Object.values(invoke)) await call();
   for (const { url, init } of calls) {
@@ -68,4 +70,29 @@ test("network failure and empty response", async () => {
     fetch: (async () => { throw new TypeError("offline"); }) as typeof fetch });
   await assert.rejects(offline.me(), (e: unknown) => e instanceof ApiError && e.code === "network_error");
   assert.equal(await fake(204, null).client.logout(), undefined);
+});
+
+test("DXF calls send the file as it is and report error codes", async () => {
+  const sent = fake(200, { base_version: 2 }, "tok");
+  const file = new Blob(["0\nEOF\n"]);
+  await sent.client.previewDxf("a b", file, "cm");
+  const call = sent.calls[0]!;
+  assert.equal(call.url, "http://api.test/api/v1/projects/a%20b/dxf/preview?units=cm");
+  assert.equal(call.init.body, file);
+  const headers = call.init.headers as Record<string, string>;
+  assert.equal(headers["Content-Type"], "application/dxf");
+  assert.equal(headers.Authorization, "Bearer tok");
+  await sent.client.previewDxf("a", file);
+  assert.ok(!sent.calls[1]!.url.includes("?"));
+  const download = fake(200, {});
+  assert.ok((await download.client.exportDxf("a")) instanceof Blob);
+  assert.equal(download.calls[0]!.init.body, undefined);
+  assert.equal((download.calls[0]!.init.headers as Record<string, string>)["Content-Type"], undefined);
+  await assert.rejects(fake(422, { detail: { code: "units_required" } }).client.previewDxf("a", file),
+    (e: unknown) => e instanceof ApiError && e.code === "units_required");
+  await assert.rejects(fake(413, { detail: "file_too_large" }).client.previewDxf("a", file),
+    (e: unknown) => e instanceof ApiError && e.status === 413 && e.code === "file_too_large");
+  const offline = createClient({ baseUrl: "http://x", getToken: () => null,
+    fetch: (async () => { throw new TypeError("offline"); }) as typeof fetch });
+  await assert.rejects(offline.exportDxf("a"), (e: unknown) => e instanceof ApiError && e.code === "network_error");
 });

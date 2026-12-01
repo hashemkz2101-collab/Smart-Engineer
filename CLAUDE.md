@@ -11,7 +11,7 @@ Reply to the owner in Persian.
 
 ## Always
 
-- No commit, push, merge or release without the owner's explicit permission.
+- No commit, push, merge or release without the owner's explicit permission. Standing permission (2026-12-01): PRs for requested work are merged without per-PR approval once CI is green and there are no conflicts.
 - No destructive change, no unrequested rewrite, keep uncommitted work.
 - Never describe planned or partial features as existing; report tests that did not run.
 - No secrets in code, skills or Git (public repository). No paid service or model change

@@ -1,5 +1,5 @@
 import type {
-  AcceptedOut, BuildingModel, ProfileOut, ProjectDetail, ProjectSummary, SessionOut,
+  AcceptedOut, BuildingModel, DxfPreview, ProfileOut, ProjectDetail, ProjectSummary, SessionOut,
 } from "./types.gen.js";
 
 export type * from "./types.gen.js";
@@ -51,6 +51,23 @@ export function createClient(options: ClientOptions) {
     return data as T;
   }
 
+  /** For bodies that are not JSON: the file is sent and received as it is. */
+  async function raw<T>(method: string, path: string, read: (r: Response) => Promise<T>,
+    body?: Blob | ArrayBuffer): Promise<T> {
+    const headers: Record<string, string> = {};
+    const token = options.getToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    if (body !== undefined) headers["Content-Type"] = "application/dxf";
+    let response: Response;
+    try {
+      response = await (options.fetch ?? fetch)(base + path, { method, headers, body });
+    } catch {
+      throw new ApiError(0, "network_error");
+    }
+    if (!response.ok) throw new ApiError(response.status, errorCode(await response.json().catch(() => null)));
+    return read(response);
+  }
+
   const id = encodeURIComponent;
   return {
     register: (email: string, password: string, display_name: string) =>
@@ -72,6 +89,13 @@ export function createClient(options: ClientOptions) {
     deleteProject: (projectId: string) => call<void>("DELETE", `/projects/${id(projectId)}`),
     undeleteProject: (projectId: string) =>
       call<ProjectSummary>("POST", `/projects/${id(projectId)}/undelete`),
+    /** The saved version as a DXF file. */
+    exportDxf: (projectId: string) =>
+      raw("GET", `/projects/${id(projectId)}/export.dxf`, (r) => r.blob()),
+    /** A proposed model and a report; nothing is stored until the model is saved as a version. */
+    previewDxf: (projectId: string, file: Blob | ArrayBuffer, units?: string) =>
+      raw<DxfPreview>("POST", `/projects/${id(projectId)}/dxf/preview${units ? `?units=${encodeURIComponent(units)}` : ""}`,
+        (r) => r.json(), file),
   };
 }
 

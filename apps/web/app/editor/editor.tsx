@@ -6,16 +6,17 @@ import { ApiError, type ProjectDetail } from "@smart-engineer/api-client";
 import {
   CadError, MULTI_POINT_TOOLS, POINT_TOOLS, SELECTION_TOOLS, applyCommand, applyInput, boundsOf, corner,
   createHistory, execute, extend, fieldsFor, finish, fit, gridStep, isVisible, liveValues, offset,
-  ortho, parseCoordinate, parseLength, pick, redo, snap, toScreen, toolClick, trim, undo, zoomAt,
+  ortho, parseCoordinate, parseLength, pick, redo, replaceModel, snap, toScreen, toolClick, trim, undo, zoomAt,
   type Command, type Field, type History, type Snap, type ToolContext, type ToolName, type ToolResult,
   type Transform, type Values, type View,
 } from "@smart-engineer/cad-engine";
 import { api, message } from "../session";
 import { Canvas } from "./canvas";
 import { DynamicBox, type BoxField } from "./dynamic-box";
+import { DxfDialog } from "./dxf-dialog";
 import { Layers, Properties } from "./panels";
 import {
-  FIELD_LABELS, HINTS, SNAP_LABELS, TOOL_GROUPS, TOOL_PARAMS, errorText, metres, parameterMm, type Param,
+  FIELD_LABELS, HINTS, dxfErrorText, SNAP_LABELS, TOOL_GROUPS, TOOL_PARAMS, errorText, metres, parameterMm, type Param,
 } from "./labels";
 
 // crypto.randomUUID is missing on plain http pages, getRandomValues is not
@@ -27,6 +28,7 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
   const [saved, setSaved] = useState(history.present);
   const [version, setVersion] = useState(project.current_version);
   const [saving, setSaving] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [tool, setToolName] = useState<ToolName>("select");
   const [points, setPoints] = useState<Point[]>([]);
   const [cursor, setCursor] = useState<Snap | null>(null);
@@ -266,6 +268,28 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
     }
   }
 
+  async function exportDxf() {
+    if (dirty) return setStatus("ابتدا ذخیره کنید؛ خروجی از آخرین نسخه ذخیره‌شده ساخته می‌شود.");
+    try {
+      const url = URL.createObjectURL(await api.exportDxf(project.id));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `project-v${version}.dxf`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      setStatus("فایل DXF ساخته شد (میلی‌متر).");
+    } catch (error) {
+      setStatus(dxfErrorText(error instanceof ApiError ? error.code : "network_error"));
+    }
+  }
+
+  function startImport() {
+    if (dirty) return setStatus("ابتدا ذخیره کنید؛ ورود روی آخرین نسخه ذخیره‌شده انجام می‌شود.");
+    setImporting(true);
+  }
+
   function close() {
     if (!dirty || window.confirm("تغییرات ذخیره‌نشده از بین می‌رود. پروژه بسته شود؟")) onClose();
   }
@@ -330,6 +354,10 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
           <button onClick={() => zoom(0.8)}>کوچک‌نمایی</button>
           <button onClick={() => fitAll(size.width, size.height)}>نمایش کل</button>
         </span>
+        <span role="group" aria-label="DXF">
+          <button onClick={() => void exportDxf()}>خروجی DXF</button>
+          <button onClick={startImport}>ورود DXF</button>
+        </span>
         <button className="save" disabled={saving || !dirty} onClick={() => void save()}>ذخیره</button>
       </header>
       <div className="workspace">
@@ -350,6 +378,10 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
         </div>
         <aside className="right"><Properties model={model} selection={selection} run={run} /></aside>
       </div>
+      {importing && (
+        <DxfDialog projectId={project.id} version={version} onClose={() => setImporting(false)}
+          onApply={(next) => { setHistory((h) => replaceModel(h, next)); setStatus("اجزای فایل DXF افزوده شد؛ ذخیره کنید."); }} />
+      )}
       <footer>
         <form onSubmit={submitTyped}>
           <input aria-label="ورود مختصات" placeholder="x,y (متر)" dir="ltr" value={typed}

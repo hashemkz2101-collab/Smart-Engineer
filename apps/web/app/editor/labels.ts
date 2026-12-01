@@ -77,6 +77,36 @@ const ERRORS: Record<string, string> = {
   corner_too_large: "اندازه برای این گوشه زیاد است.",
   edges_not_adjacent: "دو ضلع باید مجاور باشند.",
 };
+export const DXF_ERRORS: Record<string, string> = {
+  units_required: "واحد در فایل مشخص نیست. واحد را انتخاب کنید.",
+  unknown_units: "واحد انتخاب‌شده شناخته‌شده نیست.",
+  empty_file: "فایل خالی است.",
+  file_too_large: "فایل بزرگ‌تر از ۵ مگابایت است.",
+  invalid_dxf: "فایل DXF خوانده نشد.",
+  binary_dxf_not_supported: "DXF دودویی پشتیبانی نمی‌شود؛ آن را به‌صورت متنی ذخیره کنید.",
+  too_many_entities: "فایل بیش از حد پیچیده است.",
+  too_complex: "فایل بیش از حد پیچیده است.",
+  too_many_drawings: "تعداد اجزا از حد مجاز بیشتر می‌شود.",
+  too_many_layers: "تعداد لایه‌ها از حد مجاز بیشتر می‌شود.",
+  nothing_to_import: "چیزی که قابل ورود باشد در فایل نبود.",
+  invalid_result: "نتیجه ورود با مدل پروژه سازگار نیست.",
+  version_conflict: "نسخه جدیدتری روی سرور هست.",
+  project_not_found: "پروژه پیدا نشد.",
+  not_authenticated: "نشست منقضی شده است.",
+  network_error: "ارتباط با سرور برقرار نشد.",
+};
+export const dxfErrorText = (code: string) => DXF_ERRORS[code] ?? `عملیات انجام نشد (${code})`;
+export const DXF_NOTES: Record<string, string> = {
+  coordinates_rounded_to_mm: "مختصات به میلی‌متر گرد شد",
+  "3d_geometry_flattened": "ارتفاع (Z) نادیده گرفته شد",
+  curves_approximated: "منحنی‌ها تقریبی وارد شدند",
+  polylines_with_arcs_split: "چندخطی‌های دارای کمان به خط و کمان تقسیم شدند",
+  long_paths_split: "مسیرهای طولانی تقسیم شدند",
+  very_large_radius_as_line: "کمان با شعاع بسیار بزرگ خط شد",
+};
+export const DXF_UNITS: [string, string][] = [
+  ["mm", "میلی‌متر"], ["cm", "سانتی‌متر"], ["dm", "دسی‌متر"], ["m", "متر"], ["in", "اینچ"], ["ft", "فوت"],
+];
 export const errorText = (code: string) => ERRORS[code] ?? `عملیات انجام نشد (${code})`;
 
 /** A tool distance typed in metres (zero allowed), in millimetres. */

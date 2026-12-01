@@ -1,5 +1,6 @@
 """Browser test of the built web app against the running API (see the e2e job in CI)."""
 import sys
+import tempfile
 import uuid
 
 from playwright.sync_api import expect, sync_playwright
@@ -180,7 +181,43 @@ def draw_and_save(page, screenshot: str) -> None:
     page.reload()  # arcs and curves survive the round trip through the server
     open_editor(page)
     count(12)
+    dxf_round_trip(page, tempfile.mkdtemp())
     button(page, "بستن پروژه").click()
+
+
+def dxf_round_trip(page, tmp_dir: str) -> None:
+    """Export the saved version, then import the same file back: units come from the file."""
+    with page.expect_download() as info:
+        button(page, "خروجی DXF").click()
+    path = f"{tmp_dir}/export.dxf"
+    info.value.save_as(path)
+    text = open(path, encoding="utf-8").read()
+    assert "AC1" in text and "EOF" in text
+    button(page, "ورود DXF").click()
+    dialog = page.get_by_role("dialog", name="ورود DXF")
+    dialog.get_by_label("فایل DXF").set_input_files(path)
+    dialog.get_by_role("button", name="بررسی فایل").click()
+    expect(dialog.get_by_label("گزارش ورود")).to_contain_text("از فایل")
+    dialog.get_by_role("button", name="افزودن به پروژه").click()
+    expect(dialog).to_have_count(0)
+    state = page.get_by_test_id("save-state")
+    expect(state).to_contain_text("ذخیره‌نشده")
+    button(page, "واگرد").click()  # one undo removes the whole import
+    expect(state).to_contain_text("بدون تغییر")
+    # the file must be checked before anything unsaved is lost: export needs a saved state
+    # a file without units is refused until the user names the unit
+    bare = f"{tmp_dir}/bare.dxf"
+    open(bare, "w", encoding="utf-8").write("0\nSECTION\n2\nENTITIES\n0\nLINE\n8\n0\n10\n0\n20\n0\n11\n100\n21\n0\n0\nENDSEC\n0\nEOF\n")
+    button(page, "ورود DXF").click()
+    dialog = page.get_by_role("dialog", name="ورود DXF")
+    dialog.get_by_label("فایل DXF").set_input_files(bare)
+    dialog.get_by_role("button", name="بررسی فایل").click()
+    expect(dialog.get_by_role("alert")).to_contain_text("واحد")
+    dialog.get_by_label("واحد فایل").select_option("cm")
+    dialog.get_by_role("button", name="بررسی فایل").click()
+    expect(dialog.get_by_label("گزارش ورود")).to_contain_text("انتخاب شما")
+    dialog.get_by_role("button", name="انصراف").click()
+    expect(state).to_contain_text("بدون تغییر")
 
 
 def main(screenshot: str) -> None:
