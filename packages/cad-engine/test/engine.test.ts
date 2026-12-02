@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkModel, emptyModel, type BuildingModel, type Drawing, type Point } from "@smart-engineer/building-model";
 import {
-  CadError, HISTORY_LIMIT, dimensionLine, replaceModel, transformDrawing, trim, applyCommand, boundsOf, createHistory, execute, finish, fit, gridStep,
+  CadError, HISTORY_LIMIT, applyInput, fieldsFor, liveValues, dimensionLine, replaceModel, transformDrawing, trim, applyCommand, boundsOf, createHistory, execute, finish, fit, gridStep,
   normaliseNumberText, ortho, parseCoordinate, parseLength, pick, redo, snap, toScreen, toWorld,
   toolClick, undo, zoomAt, pan, type Command, type ToolContext, type ToolName,
 } from "../src/index.js";
@@ -242,4 +242,43 @@ test("trim does not accept text or dimensions", () => {
 
 test("model checks accept text and dimensions", () => {
   assert.deepEqual(checkModel(withDrawings(text("t"), dimension("m"))), []);
+});
+
+test("the text tool places the typed text with one click and refuses empty text", () => {
+  const ctx = { ...context(), text: "اتاق خواب", textHeightMm: 250 };
+  const placed = toolClick("text", [], P(1200, 3400), ctx);
+  assert.deepEqual(placed.points, []);
+  assert.deepEqual(placed.command && "drawings" in placed.command ? placed.command.drawings.map(({ id, ...d }) => d) : null,
+    [{ ...common, type: "text", position: P(1200, 3400), text: "اتاق خواب", heightMm: 250, rotationDeg: 0 }]);
+  for (const bad of [{ text: "  ", textHeightMm: 250 }, { text: "x", textHeightMm: 0 }, { text: "x" },
+    { text: "x".repeat(501), textHeightMm: 250 }]) {
+    assert.equal(toolClick("text", [], P(0, 0), { ...context(), ...bad }).command, null);
+  }
+  const m = applyCommand(withDrawings(), placed.command!);
+  assert.deepEqual(checkModel(m), []);
+});
+
+test("the dimension tool takes start, end and the side of the dimension line", () => {
+  const up = draw("dimension", [P(0, 0), P(4000, 0), P(1500, 600)]);
+  assert.deepEqual(up.points, []);
+  assert.equal(up.commands.length, 1);
+  const made = (c: Command) => (c as { drawings: Drawing[] }).drawings[0] as Extract<Drawing, { type: "dimension" }>;
+  assert.deepEqual([made(up.commands[0]!).start, made(up.commands[0]!).end, made(up.commands[0]!).offsetMm],
+    [P(0, 0), P(4000, 0), 600]);
+  assert.equal(made(draw("dimension", [P(0, 0), P(4000, 0), P(1500, -750)]).commands[0]!).offsetMm, -750);
+  assert.equal(made(draw("dimension", [P(0, 0), P(0, 3000), P(-500, 1000)]).commands[0]!).offsetMm, 500); // left of "up"
+  assert.equal(draw("dimension", [P(0, 0), P(0, 0)]).points.length, 1); // a double click makes no zero-length dimension
+});
+
+test("typed values: dimension offset and live reading", () => {
+  const points = [P(0, 0), P(4000, 0)];
+  assert.deepEqual(fieldsFor("dimension", points.slice(0, 1)), ["length", "angle"]);
+  assert.deepEqual(fieldsFor("dimension", points), ["offset"]);
+  assert.equal(liveValues("dimension", points, P(2000, -700)).offset, -0.7);
+  const typed = applyInput("dimension", points, P(2000, 100), { offset: "1.2" }, context())!;
+  const d = (typed.command as { drawings: Drawing[] }).drawings[0] as Extract<Drawing, { type: "dimension" }>;
+  assert.equal(d.offsetMm, 1200);
+  assert.equal(applyInput("dimension", points, P(2000, 100), { offset: "abc" }, context()), null);
+  const free = applyInput("dimension", points, P(2000, 900), {}, context())!;
+  assert.equal(((free.command as { drawings: Drawing[] }).drawings[0] as Extract<Drawing, { type: "dimension" }>).offsetMm, 900);
 });

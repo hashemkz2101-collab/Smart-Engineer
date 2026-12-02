@@ -5,7 +5,7 @@ import { angleOf, distance, normaliseDeg, polar, roundPoint, sweepDeg } from "./
 import { drawingBase, toolClick, type ToolContext, type ToolName, type ToolResult, POINT_TOOLS } from "./tools.js";
 
 /** Lengths in metres, angles in degrees, factor without unit. */
-export type Field = "x" | "y" | "length" | "angle" | "width" | "height" | "radius" | "diameter" | "sweep" | "factor";
+export type Field = "x" | "y" | "length" | "angle" | "width" | "height" | "radius" | "diameter" | "sweep" | "factor" | "offset";
 export type Values = Partial<Record<Field, string>>;
 
 export function fieldsFor(tool: ToolName, points: Point[]): Field[] {
@@ -17,6 +17,7 @@ export function fieldsFor(tool: ToolName, points: Point[]): Field[] {
     case "arcCenter": return points.length === 1 ? ["radius", "angle"] : ["sweep"];
     case "rotate": return ["angle"];
     case "scale": return ["factor"];
+    case "dimension": return points.length === 1 ? ["length", "angle"] : ["offset"];
     default: return ["length", "angle"];
   }
 }
@@ -30,7 +31,12 @@ export function liveValues(tool: ToolName, points: Point[], cursor: Point): Part
   const length = distance(from, cursor) / 1000;
   const angle = angleOf(from, cursor);
   const reference = points[1];
+  // signed distance of the cursor from the measured line; positive on the left of start -> end
+  const side = tool === "dimension" && reference && distance(base, reference) > 0
+    ? ((reference.x - base.x) * (cursor.y - base.y) - (reference.y - base.y) * (cursor.x - base.x))
+      / distance(base, reference) / 1000 : 0;
   return {
+    offset: side,
     length, angle: tool === "rotate" && reference ? sweepDeg(angleOf(base, reference), angle) : angle,
     width: Math.abs(cursor.x - base.x) / 1000, height: Math.abs(cursor.y - base.y) / 1000,
     radius: length, diameter: 2 * length,
@@ -62,6 +68,11 @@ export function applyInput(
       y: typed.y === undefined ? cursor.y : typed.y * 1000 });
   }
   const positive = (v: number | undefined) => v === undefined || v > 0;
+  if (tool === "dimension" && points.length === 2) { // typed distance of the dimension line, minus = right side
+    const offsetMm = Math.round(typed.offset! * 1000);
+    return { points: [], command: { type: "add", drawings: [{ ...drawingBase(ctx), type: "dimension",
+      start: base, end: points[1]!, offsetMm }] } };
+  }
   switch (tool) {
     case "rectangle": {
       // the cursor chooses the direction; a typed minus sign forces the negative side

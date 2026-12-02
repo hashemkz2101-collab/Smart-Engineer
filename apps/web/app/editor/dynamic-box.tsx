@@ -3,7 +3,7 @@
 import type { KeyboardEvent, Ref } from "react";
 import type { Point } from "@smart-engineer/building-model";
 
-export interface BoxField { key: string; label: string; value: string; placeholder: string }
+export interface BoxField { key: string; label: string; value: string; placeholder: string; text?: boolean }
 
 const WIDTH = 176, ROW = 30, GAP = 16;
 
@@ -36,7 +36,7 @@ export function DynamicBox({ ref, fields, at, area, onChange, onEnter, onEscape,
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) onLeave(); }}>
       {fields.map((f) => (
         <label key={f.key}>{f.label}
-          <input value={f.value} placeholder={f.placeholder} inputMode="decimal" autoComplete="off"
+          <input value={f.value} placeholder={f.placeholder} inputMode={f.text ? "text" : "decimal"} autoComplete="off"
             onChange={(e) => onChange(f.key, e.target.value)} onKeyDown={key} />
         </label>
       ))}

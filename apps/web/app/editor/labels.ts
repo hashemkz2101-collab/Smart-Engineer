@@ -4,7 +4,7 @@ export const TOOL_GROUPS: [string, [ToolName, string][]][] = [
   ["ابزارها", [
     ["select", "انتخاب"], ["pan", "جابه‌جایی نما"], ["line", "خط"], ["polyline", "چندخطی"],
     ["rectangle", "مستطیل"], ["circle", "دایره"], ["arc", "کمان سه‌نقطه"], ["arcCenter", "کمان از مرکز"],
-    ["curve", "منحنی"], ["site", "زمین"],
+    ["curve", "منحنی"], ["site", "زمین"], ["text", "متن"], ["dimension", "اندازه‌گذاری"],
   ]],
   ["اصلاح", [
     ["move", "انتقال"], ["copy", "کپی"], ["rotate", "چرخش"], ["scale", "مقیاس"], ["offset", "آفست"],
@@ -23,6 +23,8 @@ export const HINTS: Record<ToolName, string> = {
   arcCenter: "مرکز، نقطه شروع (یا شعاع و زاویه) و پایان (یا زاویه کمان؛ منفی یعنی ساعتگرد).",
   curve: "نقاط منحنی را بدهید. Enter برای پایان، کلیک روی نقطه اول برای بستن.",
   site: "رأس‌های زمین را به ترتیب بدهید و Enter بزنید.",
+  text: "متن و ارتفاع حروف را در کادر بنویسید، سپس نقطه گوشه پایین-چپ متن را مشخص کنید.",
+  dimension: "نقطه شروع و پایان را بدهید، سپس نقطه‌ای که خط اندازه از آن می‌گذرد (یا فاصله؛ منفی یعنی سمت راست).",
   move: "اجزا را انتخاب کنید؛ نقطه مبنا و مقصد را مشخص کنید.",
   copy: "اجزا را انتخاب کنید؛ نقطه مبنا و مقصد را مشخص کنید.",
   rotate: "اجزا را انتخاب کنید؛ مرکز چرخش را بدهید و زاویه را تایپ کنید (یا نقطه مرجع و جهت جدید).",
@@ -37,13 +39,14 @@ export const HINTS: Record<ToolName, string> = {
 export const FIELD_LABELS: Record<Field | Param, string> = {
   x: "X", y: "Y", length: "طول", angle: "زاویه", width: "عرض", height: "ارتفاع", radius: "شعاع",
   diameter: "قطر", sweep: "زاویه کمان", factor: "ضریب",
+  offset: "فاصله خط اندازه", text: "متن", textHeight: "ارتفاع حروف",
   distance: "فاصله", filletRadius: "شعاع گوشه", chamferFirst: "فاصله اول", chamferSecond: "فاصله دوم",
 };
 
 /** Values of the object tools; they stay until the user changes them. */
-export type Param = "distance" | "filletRadius" | "chamferFirst" | "chamferSecond";
+export type Param = "distance" | "filletRadius" | "chamferFirst" | "chamferSecond" | "text" | "textHeight";
 export const TOOL_PARAMS: Partial<Record<ToolName, Param[]>> = {
-  offset: ["distance"], fillet: ["filletRadius"], chamfer: ["chamferFirst", "chamferSecond"],
+  text: ["text", "textHeight"], offset: ["distance"], fillet: ["filletRadius"], chamfer: ["chamferFirst", "chamferSecond"],
 };
 
 export const SNAP_LABELS: Record<SnapKind, string> = {

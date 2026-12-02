@@ -182,7 +182,37 @@ def draw_and_save(page, screenshot: str) -> None:
     open_editor(page)
     count(12)
     dxf_round_trip(page, tempfile.mkdtemp())
+    text_and_dimension(page)
     button(page, "بستن پروژه").click()
+
+
+def text_and_dimension(page) -> None:
+    """Both tools: refusals first, then a text and a dimension that survive save and reload."""
+    count = lambda n: expect(page.get_by_text(f"اجزا: {n} —")).to_be_visible()  # noqa: E731
+    box = page.get_by_test_id("canvas").bounding_box()
+    page.get_by_label("چسبیدن به اجزا").uncheck()
+    button(page, "متن").click()
+    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    dynamic = page.get_by_test_id("dynamic")
+    type_points(page, "2,2")  # no text typed yet
+    expect(page.get_by_text("متن را در کادر بنویسید.")).to_be_visible()
+    count(12)
+    dynamic.get_by_label("متن", exact=True).fill("اتاق نشیمن")
+    type_points(page, "2,2")
+    count(13)
+    expect(page.locator('[data-testid="canvas"] text', has_text="اتاق نشیمن")).to_have_count(1)
+    button(page, "اندازه‌گذاری").click()
+    type_points(page, "0,0", "4,0", "2,1")
+    count(14)
+    expect(page.locator('[data-testid="canvas"] text', has_text="4.000")).to_have_count(1)
+    button(page, "انتخاب").click()
+    button(page, "ذخیره").click()
+    expect(page.get_by_test_id("save-state")).to_contain_text("بدون تغییر")
+    page.reload()
+    open_editor(page)
+    count(14)
+    expect(page.locator('[data-testid="canvas"] text', has_text="اتاق نشیمن")).to_have_count(1)
+    expect(page.locator('[data-testid="canvas"] text', has_text="4.000")).to_have_count(1)
 
 
 def dxf_round_trip(page, tmp_dir: str) -> None:

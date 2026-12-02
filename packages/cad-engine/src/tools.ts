@@ -1,19 +1,23 @@
-import type { Drawing, Point } from "@smart-engineer/building-model";
+import { MAX_TEXT_LENGTH, type Drawing, type Point } from "@smart-engineer/building-model";
 import type { Command } from "./commands.js";
 import { angleOf, circumcircle, distance, roundPoint, samePoint, sweepDeg } from "./primitives.js";
 
 export type ToolName =
   | "select" | "pan" | "line" | "polyline" | "rectangle" | "circle" | "arc" | "arcCenter" | "curve" | "site"
+  | "text" | "dimension"
   | "move" | "copy" | "rotate" | "scale"
   | "offset" | "trim" | "extend" | "fillet" | "chamfer";
 
 /** Tools that pick points; the others pick objects. */
 export const POINT_TOOLS: ToolName[] =
-  ["line", "polyline", "rectangle", "circle", "arc", "arcCenter", "curve", "site", "move", "copy", "rotate", "scale"];
+  ["line", "polyline", "rectangle", "circle", "arc", "arcCenter", "curve", "site", "text", "dimension", "move", "copy", "rotate", "scale"];
 export const SELECTION_TOOLS: ToolName[] = ["move", "copy", "rotate", "scale"];
 export const MULTI_POINT_TOOLS: ToolName[] = ["polyline", "curve", "site"];
 
-export interface ToolContext { layerId: string; selection: string[]; newId: () => string }
+/** `text` and `textHeightMm` are what the text tool places; they come from the tool's own fields. */
+export interface ToolContext {
+  layerId: string; selection: string[]; newId: () => string; text?: string; textHeightMm?: number;
+}
 export interface ToolResult { points: Point[]; command: Command | null }
 
 export const drawingBase = (ctx: ToolContext) =>
@@ -31,6 +35,12 @@ export function toolClick(tool: ToolName, points: Point[], p: Point, ctx: ToolCo
   if (!POINT_TOOLS.includes(tool)) return idle;
   if (last && samePoint(last, p)) return idle; // a double click must not create zero-length geometry
   const next: ToolResult = { points: [...points, p], command: null };
+  if (tool === "text") { // one click places the text typed in the tool's field
+    const text = ctx.text ?? "", heightMm = ctx.textHeightMm ?? 0;
+    if (text.trim() === "" || text.length > MAX_TEXT_LENGTH || !(heightMm > 0)) return idle;
+    return { points: [], command: { type: "add", drawings: [
+      { ...drawingBase(ctx), type: "text", position: p, text, heightMm, rotationDeg: 0 }] } };
+  }
   if (MULTI_POINT_TOOLS.includes(tool)) {
     // clicking the first point again closes the shape
     if (first && points.length >= 3 && samePoint(first, p)) return finish(tool, points, ctx, true);
@@ -67,6 +77,13 @@ export function toolClick(tool: ToolName, points: Point[], p: Point, ctx: ToolCo
       if (sweepDeg(startDeg, endDeg) === 0) return idle;
       return add({ ...drawingBase(ctx), type: "arc", center: first,
         radiusMm: Math.round(distance(first, points[1]!)), startDeg, endDeg });
+    }
+    case "dimension": { // start, end, then a point that sets the side and distance of the dimension line
+      if (points.length < 2) return next;
+      const [a, b] = [first, points[1]!];
+      const length = distance(a, b);
+      const offsetMm = Math.round(((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) / length);
+      return add({ ...drawingBase(ctx), type: "dimension", start: a, end: b, offsetMm });
     }
     case "move":
     case "copy": {
