@@ -304,3 +304,14 @@ test("edit changes text, dimension offset and radius, and refuses anything else"
   assert.throws(() => applyCommand(locked, { type: "edit", id: "t", edit: { text: "x" } }), /drawing_locked/);
   assert.equal((m.drawings[0] as Extract<Drawing, { type: "text" }>).text, "اتاق"); // the input is untouched
 });
+
+test("a text is picked where it is drawn, also when rotated", () => {
+  const m = withDrawings(text("t")); // anchor (1000, 2000), "اتاق" = 4 characters, height 250
+  assert.equal(pick(m, P(1400, 2100), 10)?.id, "t"); // middle of the text
+  assert.equal(pick(m, P(1000 + 4 * 150 + 5, 2100), 10)?.id, "t"); // just past the estimated end
+  assert.equal(pick(m, P(1400, 2500), 10), null); // above it
+  assert.equal(pick(m, P(500, 2100), 10), null); // before it
+  const turned = withDrawings({ ...text("t"), rotationDeg: 90 } as Drawing); // now runs upwards
+  assert.equal(pick(turned, P(900, 2400), 10)?.id, "t");
+  assert.equal(pick(turned, P(1400, 2100), 10), null);
+});
