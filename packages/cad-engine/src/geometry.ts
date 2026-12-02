@@ -1,6 +1,6 @@
 import type { BuildingModel, Drawing, Point } from "@smart-engineer/building-model";
 import {
-  angleOf, distance, distanceToPrimitive, normaliseDeg, polar, primitives, roundPoint, sampleCurve,
+  angleOf, dimensionLine, distance, distanceToPrimitive, normaliseDeg, polar, primitives, roundPoint, sampleCurve,
   sweepDeg,
 } from "./primitives.js";
 import type { Bounds } from "./view.js";
@@ -32,6 +32,8 @@ function extentPoints(d: Drawing): Point[] {
     case "line": return [d.start, d.end];
     case "polyline": return d.points;
     case "curve": return sampleCurve(d.points, d.closed);
+    case "text": return [d.position];
+    case "dimension": { const l = dimensionLine(d); return [d.start, d.end, l.a, l.b]; }
     case "circle": return [{ x: d.center.x - d.radiusMm, y: d.center.y - d.radiusMm },
       { x: d.center.x + d.radiusMm, y: d.center.y + d.radiusMm }];
     case "arc": {
@@ -93,6 +95,18 @@ export function transformDrawing(d: Drawing, t: Transform): Drawing {
     case "line": return { ...d, start: f(d.start), end: f(d.end) };
     case "polyline":
     case "curve": return { ...d, points: d.points.map(f) };
+    case "text": {
+      // mirroring moves the anchor only; the text stays readable
+      const rotationDeg = t.kind === "rotate" ? normaliseDeg(d.rotationDeg + t.deg) : d.rotationDeg;
+      const heightMm = t.kind === "scale" ? Math.max(1, Math.round(d.heightMm * Math.abs(t.factor))) : d.heightMm;
+      return { ...d, position: f(d.position), rotationDeg, heightMm };
+    }
+    case "dimension": {
+      // the offset follows the left side of start -> end: mirroring flips it, scaling scales it
+      const offsetMm = t.kind === "mirror" ? -d.offsetMm
+        : t.kind === "scale" ? Math.round(d.offsetMm * Math.abs(t.factor)) : d.offsetMm;
+      return { ...d, start: f(d.start), end: f(d.end), offsetMm };
+    }
     case "circle":
     case "arc": {
       const radiusMm = t.kind === "scale" ? Math.round(d.radiusMm * Math.abs(t.factor)) : d.radiusMm;

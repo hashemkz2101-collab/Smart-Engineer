@@ -1,6 +1,7 @@
 import { GeometryError, MAX_COORD_MM, isValidPoint, validatePolygon, type Point } from "./geometry.js";
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
+export const MAX_TEXT_LENGTH = 500;
 export const MAX_LAYERS = 200;
 export const MAX_DRAWINGS = 20_000;
 export const MAX_POLYLINE_POINTS = 5000;
@@ -40,7 +41,16 @@ export interface CircleDrawing extends DrawingBase { type: "circle"; center: Poi
 export interface ArcDrawing extends DrawingBase { type: "arc"; center: Point; radiusMm: number; startDeg: number; endDeg: number }
 /** Smooth curve through the points (Catmull-Rom). */
 export interface CurveDrawing extends DrawingBase { type: "curve"; points: Point[]; closed: boolean }
-export type Drawing = LineDrawing | PolylineDrawing | CircleDrawing | ArcDrawing | CurveDrawing;
+/** Version 4. Text anchored at its lower-left corner; rotation counter-clockwise in [0, 360). */
+export interface TextDrawing extends DrawingBase { type: "text"; position: Point; text: string; heightMm: number; rotationDeg: number }
+/**
+ * Version 4. Aligned dimension of the distance start -> end. offsetMm is the distance of the dimension
+ * line from the measured line, positive to the left of the direction start -> end. The value shown is
+ * always computed from the points; it is never stored.
+ */
+export interface DimensionDrawing extends DrawingBase { type: "dimension"; start: Point; end: Point; offsetMm: number }
+export type Drawing = LineDrawing | PolylineDrawing | CircleDrawing | ArcDrawing | CurveDrawing
+  | TextDrawing | DimensionDrawing;
 
 export interface BuildingModel {
   schemaVersion: typeof SCHEMA_VERSION;
@@ -67,8 +77,8 @@ export function defaultLayer(): Layer {
 export function upgradeModel(raw: unknown): BuildingModel {
   const version = (raw as { schemaVersion?: unknown } | null)?.schemaVersion;
   if (version === SCHEMA_VERSION) return raw as BuildingModel;
-  if (version === 2) {
-    // version 3 only added drawing types
+  if (version === 2 || version === 3) {
+    // versions 3 and 4 only added drawing types
     return { ...(raw as object), schemaVersion: SCHEMA_VERSION } as unknown as BuildingModel;
   }
   if (version === 1) {
@@ -113,10 +123,21 @@ const DRAWING_ERRORS = ["invalid_drawing_coordinate", "degenerate_drawing"] as c
 
 /** Geometry check of one drawing; null when it is usable. */
 export function drawingError(d: Drawing): (typeof DRAWING_ERRORS)[number] | null {
-  const points = d.type === "line" ? [d.start, d.end]
-    : d.type === "polyline" || d.type === "curve" ? d.points : [d.center];
+  const points = d.type === "line" || d.type === "dimension" ? [d.start, d.end]
+    : d.type === "polyline" || d.type === "curve" ? d.points
+    : d.type === "text" ? [d.position] : [d.center];
   if (!points.every(isValidPoint)) return "invalid_drawing_coordinate";
   const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y;
+  if (d.type === "text") {
+    const blank = d.text.trim() === "" || d.text.length > MAX_TEXT_LENGTH || d.text.includes("\u0000");
+    if (!Number.isInteger(d.heightMm) || d.heightMm <= 0 || blank) return "degenerate_drawing";
+    if (d.heightMm > MAX_COORD_MM) return "invalid_drawing_coordinate";
+    return Number.isFinite(d.rotationDeg) && d.rotationDeg >= 0 && d.rotationDeg < 360 ? null : "degenerate_drawing";
+  }
+  if (d.type === "dimension") {
+    if (!Number.isInteger(d.offsetMm) || Math.abs(d.offsetMm) > MAX_COORD_MM) return "invalid_drawing_coordinate";
+    return same(d.start, d.end) ? "degenerate_drawing" : null;
+  }
   if (d.type === "circle" || d.type === "arc") {
     if (!Number.isInteger(d.radiusMm) || d.radiusMm <= 0) return "degenerate_drawing";
     if (d.radiusMm > MAX_COORD_MM) return "invalid_drawing_coordinate";

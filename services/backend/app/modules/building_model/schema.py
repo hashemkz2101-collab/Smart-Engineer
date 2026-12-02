@@ -5,7 +5,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .geometry import MAX_COORD_MM, GeometryError, is_valid_point, validate_polygon
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
+MAX_TEXT_LENGTH = 500
 DEFAULT_LAYER_ID = "layer-0"
 MAX_LAYERS = 200
 MAX_DRAWINGS = 20_000
@@ -99,14 +100,33 @@ class CurveDrawing(DrawingBase):
     closed: bool
 
 
+class TextDrawing(DrawingBase):
+    """Version 4. Anchored at the lower-left corner; rotation counter-clockwise."""
+    type: Literal["text"]
+    position: Point
+    text: str = Field(min_length=1, max_length=MAX_TEXT_LENGTH, pattern=NO_NUL)
+    heightMm: int
+    rotationDeg: float = Field(ge=0, lt=360)
+
+
+class DimensionDrawing(DrawingBase):
+    """Version 4. Aligned dimension start -> end; offsetMm positive to the left of that direction.
+    The value is computed from the points, never stored."""
+    type: Literal["dimension"]
+    start: Point
+    end: Point
+    offsetMm: int
+
+
 Drawing = Annotated[
-    LineDrawing | PolylineDrawing | CircleDrawing | ArcDrawing | CurveDrawing,
+    LineDrawing | PolylineDrawing | CircleDrawing | ArcDrawing | CurveDrawing
+    | TextDrawing | DimensionDrawing,
     Field(discriminator="type"),
 ]
 
 
 class BuildingModel(Strict):
-    schemaVersion: Literal[3]
+    schemaVersion: Literal[4]
     units: Literal["mm"]
     site: Site
     levels: list[Level] = Field(max_length=MAX_LEVELS)
@@ -137,7 +157,7 @@ def upgrade_model(raw: dict) -> dict:
     version = raw.get("schemaVersion")
     if version == SCHEMA_VERSION:
         return raw
-    if version == 2:  # version 3 only added drawing types
+    if version in (2, 3):  # versions 3 and 4 only added drawing types
         return {**raw, "schemaVersion": SCHEMA_VERSION}
     if version == 1:
         return {**raw, "schemaVersion": SCHEMA_VERSION,
@@ -146,14 +166,24 @@ def upgrade_model(raw: dict) -> dict:
 
 
 def _drawing_error(d) -> str | None:
-    if d.type == "line":
+    if d.type in ("line", "dimension"):
         points = [d.start, d.end]
     elif d.type in ("polyline", "curve"):
         points = d.points
+    elif d.type == "text":
+        points = [d.position]
     else:
         points = [d.center]
     if not all(is_valid_point((p.x, p.y)) for p in points):
         return "invalid_drawing_coordinate"
+    if d.type == "text":
+        if d.heightMm <= 0 or not d.text.strip():
+            return "degenerate_drawing"
+        return "invalid_drawing_coordinate" if d.heightMm > MAX_COORD_MM else None
+    if d.type == "dimension":
+        if abs(d.offsetMm) > MAX_COORD_MM:
+            return "invalid_drawing_coordinate"
+        return "degenerate_drawing" if d.start == d.end else None
     if d.type in ("circle", "arc"):
         if d.radiusMm <= 0:
             return "degenerate_drawing"

@@ -43,7 +43,7 @@ function pieces(d: Drawing, lists: Point[][], newId: () => string): Drawing[] {
 /** Removes the part of the target around the clicked point, up to the neighbouring intersections. */
 export function trim(m: BuildingModel, id: string, click: Point, newId: () => string): Command {
   const d = find(m, id);
-  if (d.type === "curve") throw new CadError("unsupported_object");
+  if (d.type === "curve" || d.type === "text" || d.type === "dimension") throw new CadError("unsupported_object");
   const others = edges(m, id);
   if (d.type === "circle" || d.type === "arc") {
     const own = primitives(d)[0] as Round;
@@ -178,7 +178,7 @@ export function offset(m: BuildingModel, id: string, distanceMm: number, side: P
     if (radiusMm <= 0) throw new CadError("offset_too_large");
     return add({ ...d, ...base, radiusMm });
   }
-  if (d.type === "curve") throw new CadError("unsupported_object");
+  if (d.type === "curve" || d.type === "text" || d.type === "dimension") throw new CadError("unsupported_object");
   const points = d.type === "line" ? [d.start, d.end] : d.points;
   const closed = d.type === "polyline" && d.closed;
   const own = chain(points, closed);

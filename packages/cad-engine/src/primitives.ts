@@ -1,4 +1,4 @@
-import type { Drawing, Point } from "@smart-engineer/building-model";
+import type { DimensionDrawing, Drawing, Point } from "@smart-engineer/building-model";
 
 /** Pure analytic geometry in millimetres (floating point). */
 export const DEG = Math.PI / 180;
@@ -64,8 +64,20 @@ export function chain(points: Point[], closed: boolean): Segment[] {
   return out;
 }
 
+/** Where an aligned dimension is drawn: the dimension line, its length and its unit direction. */
+export function dimensionLine(d: DimensionDrawing): { a: Point; b: Point; lengthMm: number; ux: number; uy: number } {
+  const lengthMm = distance(d.start, d.end);
+  const ux = (d.end.x - d.start.x) / lengthMm, uy = (d.end.y - d.start.y) / lengthMm;
+  // the left of the direction start -> end is (-uy, ux)
+  const shift = (p: Point): Point => roundPoint({ x: p.x - uy * d.offsetMm, y: p.y + ux * d.offsetMm });
+  return { a: shift(d.start), b: shift(d.end), lengthMm, ux, uy };
+}
+
 export function primitives(d: Drawing): Primitive[] {
   switch (d.type) {
+    // picking and measuring use the anchor of a text and the dimension line of a dimension
+    case "text": return [{ kind: "segment", a: d.position, b: d.position }];
+    case "dimension": { const l = dimensionLine(d); return [{ kind: "segment", a: l.a, b: l.b }]; }
     case "line": return [{ kind: "segment", a: d.start, b: d.end }];
     case "polyline": return chain(d.points, d.closed);
     case "curve": return chain(sampleCurve(d.points, d.closed), false);

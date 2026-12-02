@@ -228,7 +228,7 @@ class Takeoff(TempCase):
         wall = {"id": "w1", "type": "wall", "levelId": "g", "locked": False,
                 "approval": "approved", "start": {"x": 0, "y": 0}, "end": {"x": 3000, "y": 4000},
                 "thicknessMm": 200, "heightMm": 3000}
-        return {"schemaVersion": 3, "units": "mm",
+        return {"schemaVersion": 4, "units": "mm",
                 "site": {"boundary": [{"x": 0, "y": 0}, {"x": 10000, "y": 0},
                                       {"x": 10000, "y": 20000}, {"x": 0, "y": 20000}],
                          "northAngleDeg": None},

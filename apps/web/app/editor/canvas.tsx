@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent, type SVGAttributes } from "react";
 import type { BuildingModel, Drawing, Point } from "@smart-engineer/building-model";
+import { metres } from "./labels";
 import {
-  POINT_TOOLS, curveBeziers, gridStep, isVisible, pan, polar, sweepDeg, toScreen, toWorld, zoomAt,
+  POINT_TOOLS, curveBeziers, dimensionLine, gridStep, isVisible, pan, polar, sweepDeg, toScreen, toWorld, zoomAt,
   type Snap, type ToolName, type View,
 } from "@smart-engineer/cad-engine";
 
@@ -73,6 +74,24 @@ export function Canvas(props: Props) {
       const r = d.radiusMm * view.scale, large = sweepDeg(d.startDeg, d.endDeg) > 180 ? 1 : 0;
       // counter-clockwise in the model is sweep-flag 0 on the y-down screen
       return <path key={key} {...common} d={`M ${a.x} ${a.y} A ${r} ${r} 0 ${large} 0 ${b.x} ${b.y}`} />;
+    }
+    if (d.type === "text") {
+      const q = s(d.position);
+      return <text key={key} x={q.x} y={q.y} fill={common.stroke} stroke="none" fontSize={d.heightMm * view.scale}
+        transform={`rotate(${-d.rotationDeg} ${q.x} ${q.y})`}>{d.text}</text>;
+    }
+    if (d.type === "dimension") {
+      const l = dimensionLine(d), a = s(l.a), b = s(l.b), mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      let angle = (Math.atan2(l.uy, l.ux) * 180) / Math.PI;
+      if (angle > 90 || angle < -90) angle += 180; // keep the figure upright
+      return (
+        <g key={key} {...common}>
+          <polyline points={list([d.start, l.a])} /><polyline points={list([d.end, l.b])} />
+          <polyline points={list([l.a, l.b])} />
+          <text x={mid.x} y={mid.y - 4} textAnchor="middle" fill={common.stroke} stroke="none" fontSize={12}
+            transform={`rotate(${-angle} ${mid.x} ${mid.y})`}>{metres(l.lengthMm)}</text>
+        </g>
+      );
     }
     if (d.type === "curve") {
       const at = (p: Point) => { const q = s(p); return `${q.x} ${q.y}`; };
