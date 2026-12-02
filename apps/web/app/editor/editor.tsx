@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { checkModel, upgradeModel, type Point } from "@smart-engineer/building-model";
+import { MAX_TEXT_LENGTH, checkModel, upgradeModel, type Point } from "@smart-engineer/building-model";
 import { ApiError, type ProjectDetail } from "@smart-engineer/api-client";
 import {
   CadError, MULTI_POINT_TOOLS, POINT_TOOLS, SELECTION_TOOLS, applyCommand, applyInput, boundsOf, corner,
@@ -42,7 +42,7 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
   const [pointer, setPointer] = useState<Point | null>(null);
   const [values, setValues] = useState<Values>({});
   const [params, setParams] = useState<Record<Param, string>>(
-    { distance: "0.5", filletRadius: "0.5", chamferFirst: "0.5", chamferSecond: "0.5" });
+    { distance: "0.5", filletRadius: "0.5", chamferFirst: "0.5", chamferSecond: "0.5", text: "", textHeight: "0.25" });
   const [first, setFirst] = useState<{ id: string; point: Point } | null>(null);
   const [anchor, setAnchor] = useState<Point | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -100,7 +100,8 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
 
   const run = (command: Command) => attempt(() => command);
 
-  const context = (): ToolContext => ({ layerId: layer.id, selection, newId });
+  const context = (): ToolContext =>
+    ({ layerId: layer.id, selection, newId, text: params.text, textHeightMm: parameterMm(params.textHeight) ?? undefined });
 
   function apply(result: ToolResult) {
     setPoints(result.points);
@@ -121,6 +122,11 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
 
   /** Why the current point tool cannot take a point, if it cannot. */
   function blocked(): string | null {
+    if (tool === "text") {
+      if (params.text.trim() === "") return "متن را در کادر بنویسید.";
+      if (params.text.length > MAX_TEXT_LENGTH) return `متن بیش از ${MAX_TEXT_LENGTH} نویسه است.`;
+      if (!(parameterMm(params.textHeight) ?? 0)) return "ارتفاع حروف نامعتبر است.";
+    }
     if (SELECTION_TOOLS.includes(tool)) return selection.length ? null : errorText("nothing_selected");
     return !layer.visible && tool !== "site" ? "لایه فعال پنهان است." : null;
   }
@@ -207,7 +213,7 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
       key: f, label: FIELD_LABELS[f], value: values[f] ?? "",
       placeholder: live[f] === undefined ? "" : live[f]!.toFixed(f === "angle" || f === "sweep" ? 1 : 3),
     })),
-    ...parameters.map((p) => ({ key: p, label: FIELD_LABELS[p], value: params[p], placeholder: "" })),
+    ...parameters.map((p) => ({ key: p, label: FIELD_LABELS[p], value: params[p], placeholder: "", text: p === "text" })),
   ];
   const changeField = (key: string, value: string) => {
     if (parameters.includes(key as Param)) setParams((p) => ({ ...p, [key]: value }));
