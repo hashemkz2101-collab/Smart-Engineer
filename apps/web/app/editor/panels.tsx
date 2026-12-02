@@ -1,8 +1,41 @@
 "use client";
 
 import { polygonPerimeterMm, polygonTwiceAreaMm2, type BuildingModel, type Point } from "@smart-engineer/building-model";
-import { drawingLength, type Command } from "@smart-engineer/cad-engine";
+import { drawingLength, normaliseNumberText, type Command, type DrawingEdit } from "@smart-engineer/cad-engine";
 import { DRAWING_LABELS, metres } from "./labels";
+
+/** A value in metres (or degrees) that is applied when the field loses focus or Enter is pressed. */
+function Edit({ label, id, value, unit, onCommit, wide = false }: {
+  label: string; id: string; value: string; unit: string; wide?: boolean;
+  onCommit: (text: string) => void;
+}) {
+  return (
+    <>
+      <dt>{label}</dt>
+      <dd className="edit">
+        <input data-testid={id} aria-label={label} key={value} defaultValue={value} dir={wide ? "auto" : "ltr"}
+          maxLength={wide ? 500 : 20}
+          onBlur={(e) => {
+            const typed = e.target.value;
+            // show the applied value again; after a successful edit the new value replaces this field
+            e.target.value = value;
+            if (typed !== value) onCommit(typed);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+            else if (e.key === "Escape") { e.currentTarget.value = value; e.currentTarget.blur(); e.stopPropagation(); }
+          }} />
+        {unit}
+      </dd>
+    </>
+  );
+}
+
+/** Metres typed as text, with a sign when allowed, to whole millimetres; null when it is not a number. */
+function toMm(text: string, signed = false): number | null {
+  const clean = normaliseNumberText(text);
+  return (signed ? /^[+-]?(\d+(\.\d*)?|\.\d+)$/ : /^(\d+(\.\d*)?|\.\d+)$/).test(clean) ? Math.round(Number(clean) * 1000) : null;
+}
 
 function Measures({ ring }: { ring: Point[] }) {
   try {
@@ -52,11 +85,18 @@ export function Layers({ model, active, hasSelection, onActive, run, newId }: {
   );
 }
 
-export function Properties({ model, selection, run }: {
-  model: BuildingModel; selection: string[]; run: (c: Command) => void;
+export function Properties({ model, selection, run, reject }: {
+  model: BuildingModel; selection: string[]; run: (c: Command) => void; reject: (message: string) => void;
 }) {
   const selected = model.drawings.filter((d) => selection.includes(d.id));
   const one = selected.length === 1 ? selected[0]! : null;
+  const change = (id: string, edit: DrawingEdit) => run({ type: "edit", id, edit });
+  /** Applies a number typed in metres, or explains that it is not one. */
+  const length = (id: string, key: "heightMm" | "offsetMm" | "radiusMm", text: string, signed = false) => {
+    const mm = toMm(text, signed);
+    if (mm === null) return reject("عدد نامعتبر است.");
+    change(id, { [key]: mm });
+  };
   return (
     <>
       <h2>مشخصات</h2>
@@ -65,15 +105,31 @@ export function Properties({ model, selection, run }: {
         <dl>
           <dt>نوع</dt><dd>{DRAWING_LABELS[one.type]}</dd>
           {(one.type === "circle" || one.type === "arc") && (
-            <><dt>شعاع</dt><dd>{metres(one.radiusMm)} m</dd></>
+            <Edit label="شعاع" id="edit-radius" value={metres(one.radiusMm)} unit=" m"
+              onCommit={(t) => length(one.id, "radiusMm", t)} />
           )}
           {one.type === "arc" && (
             <><dt>زاویه‌ها</dt><dd>{one.startDeg.toFixed(1)}° → {one.endDeg.toFixed(1)}°</dd></>
           )}
           {one.type === "text" && (
-            <><dt>متن</dt><dd>{one.text}</dd><dt>ارتفاع حروف</dt><dd>{metres(one.heightMm)} m</dd></>
+            <>
+              <Edit label="متن" id="edit-text" value={one.text} unit="" wide onCommit={(t) => change(one.id, { text: t })} />
+              <Edit label="ارتفاع حروف" id="edit-height" value={metres(one.heightMm)} unit=" m"
+                onCommit={(t) => length(one.id, "heightMm", t)} />
+              <Edit label="چرخش" id="edit-rotation" value={String(one.rotationDeg)} unit="°"
+                onCommit={(t) => {
+                  const clean = normaliseNumberText(t);
+                  /^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(clean) ? change(one.id, { rotationDeg: Number(clean) }) : reject("عدد نامعتبر است.");
+                }} />
+            </>
           )}
-          {one.type === "dimension" && <><dt>مقدار</dt><dd>{metres(drawingLength({ ...one, offsetMm: 0 }))} m</dd></>}
+          {one.type === "dimension" && (
+            <>
+              <dt>مقدار</dt><dd>{metres(drawingLength({ ...one, offsetMm: 0 }))} m</dd>
+              <Edit label="فاصله خط اندازه" id="edit-offset" value={metres(one.offsetMm)} unit=" m"
+                onCommit={(t) => length(one.id, "offsetMm", t, true)} />
+            </>
+          )}
           {one.type === "polyline" && one.closed ? <Measures ring={one.points} /> : one.type !== "circle" && one.type !== "text" && one.type !== "dimension" && (
             <><dt>طول</dt><dd>{metres(drawingLength(one))} m</dd></>
           )}

@@ -47,6 +47,8 @@ li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0
 .editor .layers label { display: inline-flex; align-items: center; }
 .editor dl { display: grid; grid-template-columns: auto 1fr; gap: 0 0.75rem; }
 .editor dd { margin: 0; direction: ltr; text-align: right; }
+.editor dd.edit { display: flex; align-items: center; gap: 0.25rem; }
+.editor dd.edit input { width: 100%; min-width: 0; padding: 0.1rem 0.3rem; }
 .editor select { display: block; width: 100%; font: inherit; background: #1e242b; color: inherit; }
 @media (max-width: 800px) {
   .editor { position: static; min-height: 100vh; }

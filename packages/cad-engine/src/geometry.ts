@@ -9,8 +9,22 @@ export function ringSegments(ring: Point[]): [Point, Point][] {
   return ring.map((p, i) => [p, ring[(i + 1) % ring.length]!]);
 }
 
+/** Average glyph width relative to the text height; the real width depends on the font. */
+export const TEXT_WIDTH_FACTOR = 0.6;
+
+/** Distance to the estimated box of a text (0 inside), so the text can be clicked where it is drawn. */
+function distanceToText(p: Point, d: Extract<Drawing, { type: "text" }>): number {
+  const rad = (d.rotationDeg * Math.PI) / 180;
+  const dx = p.x - d.position.x, dy = p.y - d.position.y;
+  const x = dx * Math.cos(rad) + dy * Math.sin(rad); // into the text's own frame
+  const y = -dx * Math.sin(rad) + dy * Math.cos(rad);
+  const width = [...d.text].length * TEXT_WIDTH_FACTOR * d.heightMm;
+  return Math.hypot(Math.max(-x, 0, x - width), Math.max(-y, 0, y - d.heightMm));
+}
+
 export const distanceToDrawing = (p: Point, d: Drawing) =>
-  Math.min(...primitives(d).map((q) => distanceToPrimitive(p, q)));
+  d.type === "text" ? distanceToText(p, d)
+    : Math.min(...primitives(d).map((q) => distanceToPrimitive(p, q)));
 
 export function isVisible(m: BuildingModel, d: Drawing): boolean {
   return m.layers.some((l) => l.id === d.layerId && l.visible);

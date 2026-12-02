@@ -282,3 +282,36 @@ test("typed values: dimension offset and live reading", () => {
   const free = applyInput("dimension", points, P(2000, 900), {}, context())!;
   assert.equal(((free.command as { drawings: Drawing[] }).drawings[0] as Extract<Drawing, { type: "dimension" }>).offsetMm, 900);
 });
+
+test("edit changes text, dimension offset and radius, and refuses anything else", () => {
+  const m = withDrawings(text("t"), dimension("m"), circle("c"), line("l"));
+  const edited = applyCommand(m, { type: "edit", id: "t", edit: { text: "آشپزخانه", heightMm: 300, rotationDeg: 450 } });
+  const t = edited.drawings.find((d) => d.id === "t") as Extract<Drawing, { type: "text" }>;
+  assert.deepEqual([t.text, t.heightMm, t.rotationDeg], ["آشپزخانه", 300, 90]);
+  assert.equal(edited.drawings.map((d) => d.id).join(), "t,m,c,l"); // same place in the order
+  const d = applyCommand(m, { type: "edit", id: "m", edit: { offsetMm: -800 } }).drawings[1] as Extract<Drawing, { type: "dimension" }>;
+  assert.equal(d.offsetMm, -800);
+  assert.equal((applyCommand(m, { type: "edit", id: "c", edit: { radiusMm: 750 } }).drawings[2] as Extract<Drawing, { type: "circle" }>).radiusMm, 750);
+  const outcome = (c: Command) => { try { applyCommand(m, c); return "ok"; } catch (e) { return (e as CadError).code; } };
+  assert.equal(outcome({ type: "edit", id: "l", edit: { radiusMm: 5 } }), "unsupported_object");
+  assert.equal(outcome({ type: "edit", id: "t", edit: { radiusMm: 5 } }), "unsupported_object");
+  assert.equal(outcome({ type: "edit", id: "t", edit: {} }), "unsupported_object");
+  assert.equal(outcome({ type: "edit", id: "t", edit: { text: "  " } }), "degenerate_drawing");
+  assert.equal(outcome({ type: "edit", id: "t", edit: { heightMm: 0 } }), "degenerate_drawing");
+  assert.equal(outcome({ type: "edit", id: "c", edit: { radiusMm: 1.5 } }), "degenerate_drawing");
+  assert.equal(outcome({ type: "edit", id: "nope", edit: { text: "x" } }), "unknown_drawing");
+  const locked = { ...m, drawings: m.drawings.map((x) => (x.id === "t" ? { ...x, locked: true } : x)) };
+  assert.throws(() => applyCommand(locked, { type: "edit", id: "t", edit: { text: "x" } }), /drawing_locked/);
+  assert.equal((m.drawings[0] as Extract<Drawing, { type: "text" }>).text, "اتاق"); // the input is untouched
+});
+
+test("a text is picked where it is drawn, also when rotated", () => {
+  const m = withDrawings(text("t")); // anchor (1000, 2000), "اتاق" = 4 characters, height 250
+  assert.equal(pick(m, P(1400, 2100), 10)?.id, "t"); // middle of the text
+  assert.equal(pick(m, P(1000 + 4 * 150 + 5, 2100), 10)?.id, "t"); // just past the estimated end
+  assert.equal(pick(m, P(1400, 2500), 10), null); // above it
+  assert.equal(pick(m, P(500, 2100), 10), null); // before it
+  const turned = withDrawings({ ...text("t"), rotationDeg: 90 } as Drawing); // now runs upwards
+  assert.equal(pick(turned, P(900, 2400), 10)?.id, "t");
+  assert.equal(pick(turned, P(1400, 2100), 10), null);
+});

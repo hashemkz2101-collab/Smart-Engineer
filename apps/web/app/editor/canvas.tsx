@@ -21,6 +21,7 @@ interface Props {
   onView: (update: (v: View) => View) => void;
   onMove: (world: Point) => void;
   onPick: (world: Point, additive: boolean) => void;
+  onOpen: (world: Point) => void;
 }
 
 export function Canvas(props: Props) {
@@ -129,6 +130,7 @@ export function Canvas(props: Props) {
     <svg ref={svg} data-testid="canvas" width={size.width} height={size.height}
       className={tool === "pan" ? "panning" : "drawing"}
       onPointerDown={down} onPointerMove={move}
+      onDoubleClick={(e) => props.onOpen(toWorld(view, screenOf(e)))}
       onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
       {grid}
       {model.site.boundary && <polygon className="site" points={list(model.site.boundary)} />}
