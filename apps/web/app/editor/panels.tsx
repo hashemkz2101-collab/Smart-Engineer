@@ -70,7 +70,11 @@ export function Properties({ model, selection, run }: {
           {one.type === "arc" && (
             <><dt>زاویه‌ها</dt><dd>{one.startDeg.toFixed(1)}° → {one.endDeg.toFixed(1)}°</dd></>
           )}
-          {one.type === "polyline" && one.closed ? <Measures ring={one.points} /> : one.type !== "circle" && (
+          {one.type === "text" && (
+            <><dt>متن</dt><dd>{one.text}</dd><dt>ارتفاع حروف</dt><dd>{metres(one.heightMm)} m</dd></>
+          )}
+          {one.type === "dimension" && <><dt>مقدار</dt><dd>{metres(drawingLength({ ...one, offsetMm: 0 }))} m</dd></>}
+          {one.type === "polyline" && one.closed ? <Measures ring={one.points} /> : one.type !== "circle" && one.type !== "text" && one.type !== "dimension" && (
             <><dt>طول</dt><dd>{metres(drawingLength(one))} m</dd></>
           )}
         </dl>
