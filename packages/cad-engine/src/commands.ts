@@ -3,6 +3,26 @@ import {
   type BuildingModel, type Drawing, type Layer, type Point,
 } from "@smart-engineer/building-model";
 import { transformDrawing, type Transform } from "./geometry.js";
+import { normaliseDeg } from "./primitives.js";
+
+/** What can be changed after drawing: each field applies to the types noted. */
+export interface DrawingEdit {
+  text?: string; heightMm?: number; rotationDeg?: number; // text
+  offsetMm?: number; // dimension
+  radiusMm?: number; // circle and arc
+}
+const EDITABLE: Record<string, (keyof DrawingEdit)[]> = {
+  text: ["text", "heightMm", "rotationDeg"], dimension: ["offsetMm"], circle: ["radiusMm"], arc: ["radiusMm"],
+};
+
+/** A copy of the drawing with the edit applied; refuses fields the type does not have. */
+export function editDrawing(d: Drawing, edit: DrawingEdit): Drawing {
+  const keys = Object.keys(edit) as (keyof DrawingEdit)[];
+  if (keys.length === 0 || keys.some((k) => !(EDITABLE[d.type] ?? []).includes(k))) throw new CadError("unsupported_object");
+  const next = { ...d, ...edit } as Drawing;
+  if (next.type === "text") next.rotationDeg = normaliseDeg(next.rotationDeg);
+  return next;
+}
 
 export type Command =
   | { type: "add"; drawings: Drawing[] }
@@ -10,6 +30,7 @@ export type Command =
   | { type: "transform"; ids: string[]; transform: Transform }
   | { type: "copy"; ids: string[]; newIds: string[]; transform: Transform }
   | { type: "replace"; remove: string[]; add: Drawing[] } // result of trim, fillet and the like
+  | { type: "edit"; id: string; edit: DrawingEdit }
   | { type: "setSite"; boundary: Point[] | null }
   | { type: "addLayer"; layer: Layer }
   | { type: "updateLayer"; id: string; changes: Partial<Omit<Layer, "id">> }
@@ -93,6 +114,11 @@ export function applyCommand(m: BuildingModel, c: Command): BuildingModel {
       const ids = new Set(c.remove);
       const rest = { ...m, drawings: m.drawings.filter((d) => !ids.has(d.id)) };
       return { ...m, drawings: appended(rest, c.add) };
+    }
+    case "edit": {
+      const [target] = editable(m, [c.id]);
+      const next = checked(editDrawing(target!, c.edit));
+      return { ...m, drawings: m.drawings.map((d) => (d.id === c.id ? next : d)) };
     }
     case "setSite": {
       if (c.boundary) {

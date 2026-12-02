@@ -186,6 +186,46 @@ def draw_and_save(page, screenshot: str) -> None:
     button(page, "بستن پروژه").click()
 
 
+def edit_after_drawing(page, box) -> None:
+    """Double click a text to edit it, then change the dimension offset and a circle radius."""
+    canvas_text = page.locator('[data-testid="canvas"] text', has_text="اتاق نشیمن")
+    spot = canvas_text.bounding_box()
+    page.mouse.dblclick(spot["x"] + spot["width"] / 2, spot["y"] + spot["height"] / 2)
+    field = page.get_by_test_id("edit-text")
+    expect(field).to_be_focused()
+    field.fill("آشپزخانه")
+    field.press("Enter")
+    expect(page.locator('[data-testid="canvas"] text', has_text="آشپزخانه")).to_have_count(1)
+    page.get_by_test_id("edit-height").fill("0.4")
+    page.get_by_test_id("edit-height").press("Enter")
+    page.get_by_test_id("edit-rotation").fill("450")
+    page.get_by_test_id("edit-rotation").press("Enter")
+    expect(page.get_by_test_id("edit-rotation")).to_have_value("90")  # normalised
+    page.get_by_test_id("edit-height").fill("abc")
+    page.get_by_test_id("edit-height").press("Enter")
+    expect(page.get_by_text("عدد نامعتبر است.")).to_be_visible()
+    expect(page.get_by_test_id("edit-height")).to_have_value("0.400")  # the bad value was not applied
+    # Escape inside a field gives the old value back and does not leave the tool
+    page.get_by_test_id("edit-height").fill("9")
+    page.get_by_test_id("edit-height").press("Escape")
+    expect(page.get_by_test_id("edit-height")).to_have_value("0.400")
+    # undo restores the text before the edits
+    for _ in range(2):
+        button(page, "واگرد").click()
+    expect(page.get_by_test_id("edit-rotation")).to_have_value("0")
+    button(page, "ازنو").click()
+    button(page, "ازنو").click()
+    expect(page.get_by_test_id("edit-rotation")).to_have_value("90")
+    # the dimension: click its value text, move its line to the other side
+    dim = page.locator('[data-testid="canvas"] text', has_text="4.000").bounding_box()
+    page.mouse.click(dim["x"] + dim["width"] / 2, dim["y"] + dim["height"] / 2)
+    offset = page.get_by_test_id("edit-offset")
+    expect(offset).to_have_value("1.000")
+    offset.fill("-1.5")
+    offset.press("Enter")
+    expect(offset).to_have_value("-1.500")
+
+
 def text_and_dimension(page) -> None:
     """Both tools: refusals first, then a text and a dimension that survive save and reload."""
     count = lambda n: expect(page.get_by_text(f"اجزا: {n} —")).to_be_visible()  # noqa: E731
@@ -206,12 +246,14 @@ def text_and_dimension(page) -> None:
     count(14)
     expect(page.locator('[data-testid="canvas"] text', has_text="4.000")).to_have_count(1)
     button(page, "انتخاب").click()
+    edit_after_drawing(page, box)
     button(page, "ذخیره").click()
     expect(page.get_by_test_id("save-state")).to_contain_text("بدون تغییر")
     page.reload()
     open_editor(page)
     count(14)
-    expect(page.locator('[data-testid="canvas"] text', has_text="اتاق نشیمن")).to_have_count(1)
+    expect(page.locator('[data-testid="canvas"] text', has_text="اتاق نشیمن")).to_have_count(0)
+    expect(page.locator('[data-testid="canvas"] text', has_text="آشپزخانه")).to_have_count(1)
     expect(page.locator('[data-testid="canvas"] text', has_text="4.000")).to_have_count(1)
 
 

@@ -172,6 +172,22 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
     setCursor(snapped(world));
   }
 
+  /** Double click in select mode: a text goes straight to its text field, other drawings are selected. */
+  function onOpen(world: Point) {
+    if (tool !== "select") return;
+    const hit = pick(model, world, 8 / view.scale);
+    if (!hit) return;
+    setPicked([hit.id]);
+    if (hit.type === "text") {
+      // the properties panel shows the field after this render
+      requestAnimationFrame(() => {
+        const field = document.querySelector<HTMLInputElement>('[data-testid="edit-text"]');
+        field?.focus();
+        field?.select();
+      });
+    }
+  }
+
   function onPick(world: Point, additive: boolean) {
     onMove(world);
     if (POINT_TOOLS.includes(tool)) return addInput(snapped(world).point, values);
@@ -374,7 +390,7 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
         <div className="canvas-area" ref={area}>
           <Canvas model={model} view={view} size={size} tool={tool} preview={preview()} cursor={cursor}
             selection={new Set(selection)} showGrid={options.grid} onView={setView}
-            onMove={onMove} onPick={onPick} />
+            onMove={onMove} onPick={onPick} onOpen={onOpen} />
           {pointer && boxFields.length > 0 && (
             <DynamicBox ref={box} fields={boxFields} at={anchor ?? toScreen(view, pointer)} area={size}
               onChange={changeField} onEnter={enterBox}
@@ -382,7 +398,7 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
               onFocus={() => setAnchor((a) => a ?? toScreen(view, pointer))} onLeave={() => setAnchor(null)} />
           )}
         </div>
-        <aside className="right"><Properties model={model} selection={selection} run={run} /></aside>
+        <aside className="right"><Properties model={model} selection={selection} run={run} reject={setStatus} /></aside>
       </div>
       {importing && (
         <DxfDialog projectId={project.id} version={version} onClose={() => setImporting(false)}
