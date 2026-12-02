@@ -15,7 +15,12 @@ function Edit({ label, id, value, unit, onCommit, wide = false }: {
       <dd className="edit">
         <input data-testid={id} aria-label={label} key={value} defaultValue={value} dir={wide ? "auto" : "ltr"}
           maxLength={wide ? 500 : 20}
-          onBlur={(e) => e.target.value !== value && onCommit(e.target.value)}
+          onBlur={(e) => {
+            const typed = e.target.value;
+            // show the applied value again; after a successful edit the new value replaces this field
+            e.target.value = value;
+            if (typed !== value) onCommit(typed);
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter") e.currentTarget.blur();
             else if (e.key === "Escape") { e.currentTarget.value = value; e.currentTarget.blur(); e.stopPropagation(); }
