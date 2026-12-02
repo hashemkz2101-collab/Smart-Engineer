@@ -166,7 +166,13 @@ def draw_and_save(page, screenshot: str) -> None:
     circle = page.locator('[data-testid="canvas"] circle').first
     c = circle.bounding_box()
     page.mouse.click(c["x"] + c["width"], c["y"] + c["height"] / 2)
-    expect(page.get_by_text("1.500 m")).to_be_visible()
+    radius = page.get_by_test_id("edit-radius")
+    expect(radius).to_have_value("1.500")
+    radius.fill("2")  # the radius can be edited after drawing
+    radius.press("Enter")
+    expect(radius).to_have_value("2.000")
+    button(page, "واگرد").click()
+    expect(page.get_by_test_id("edit-radius")).to_have_value("1.500")
     page.keyboard.press("Delete")
     count(2)
     page.keyboard.press("Control+z")
