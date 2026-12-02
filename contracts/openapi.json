@@ -99,8 +99,10 @@
                   "arc": "#/components/schemas/ArcDrawing",
                   "circle": "#/components/schemas/CircleDrawing",
                   "curve": "#/components/schemas/CurveDrawing",
+                  "dimension": "#/components/schemas/DimensionDrawing",
                   "line": "#/components/schemas/LineDrawing",
-                  "polyline": "#/components/schemas/PolylineDrawing"
+                  "polyline": "#/components/schemas/PolylineDrawing",
+                  "text": "#/components/schemas/TextDrawing"
                 },
                 "propertyName": "type"
               },
@@ -119,6 +121,12 @@
                 },
                 {
                   "$ref": "#/components/schemas/CurveDrawing"
+                },
+                {
+                  "$ref": "#/components/schemas/TextDrawing"
+                },
+                {
+                  "$ref": "#/components/schemas/DimensionDrawing"
                 }
               ]
             },
@@ -151,7 +159,7 @@
             "type": "array"
           },
           "schemaVersion": {
-            "const": 3,
+            "const": 4,
             "title": "Schemaversion",
             "type": "integer"
           },
@@ -299,6 +307,71 @@
           "closed"
         ],
         "title": "CurveDrawing",
+        "type": "object"
+      },
+      "DimensionDrawing": {
+        "additionalProperties": false,
+        "description": "Version 4. Aligned dimension start -> end; offsetMm positive to the left of that direction.\nThe value is computed from the points, never stored.",
+        "properties": {
+          "end": {
+            "$ref": "#/components/schemas/Point"
+          },
+          "id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "layerId": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Layerid",
+            "type": "string"
+          },
+          "levelId": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[^\\x00]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Levelid"
+          },
+          "locked": {
+            "title": "Locked",
+            "type": "boolean"
+          },
+          "offsetMm": {
+            "title": "Offsetmm",
+            "type": "integer"
+          },
+          "start": {
+            "$ref": "#/components/schemas/Point"
+          },
+          "type": {
+            "const": "dimension",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "layerId",
+          "levelId",
+          "locked",
+          "type",
+          "start",
+          "end",
+          "offsetMm"
+        ],
+        "title": "DimensionDrawing",
         "type": "object"
       },
       "DxfPreview": {
@@ -909,6 +982,82 @@
           "northAngleDeg"
         ],
         "title": "Site",
+        "type": "object"
+      },
+      "TextDrawing": {
+        "additionalProperties": false,
+        "description": "Version 4. Anchored at the lower-left corner; rotation counter-clockwise.",
+        "properties": {
+          "heightMm": {
+            "title": "Heightmm",
+            "type": "integer"
+          },
+          "id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "layerId": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Layerid",
+            "type": "string"
+          },
+          "levelId": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[^\\x00]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Levelid"
+          },
+          "locked": {
+            "title": "Locked",
+            "type": "boolean"
+          },
+          "position": {
+            "$ref": "#/components/schemas/Point"
+          },
+          "rotationDeg": {
+            "exclusiveMaximum": 360.0,
+            "minimum": 0.0,
+            "title": "Rotationdeg",
+            "type": "number"
+          },
+          "text": {
+            "maxLength": 500,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Text",
+            "type": "string"
+          },
+          "type": {
+            "const": "text",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "layerId",
+          "levelId",
+          "locked",
+          "type",
+          "position",
+          "text",
+          "heightMm",
+          "rotationDeg"
+        ],
+        "title": "TextDrawing",
         "type": "object"
       },
       "ValidationError": {

@@ -14,6 +14,7 @@ from app.modules.building_model.schema import (
 )
 
 UNIT_MM = {"mm": 1.0, "cm": 10.0, "dm": 100.0, "m": 1000.0, "in": 25.4, "ft": 304.8}
+DIMENSION_TEXT_MM = 200
 INSUNITS = {1: "in", 2: "ft", 4: "mm", 5: "cm", 6: "m", 14: "dm"}
 SITE_LAYER = "SE-SITE"
 WALL_LAYER = "SE-WALLS"
@@ -111,6 +112,29 @@ def _wall_outline(wall) -> list:
     return [(x1 + nx, y1 + ny), (x2 + nx, y2 + ny), (x2 - nx, y2 - ny), (x1 - nx, y1 - ny)]
 
 
+def _half_up(v: float) -> int:
+    return math.floor(v + 0.5)  # same rounding as Math.round in the TypeScript engine
+
+
+def dimension_parts(d) -> list:
+    """An aligned dimension as plain geometry: two extension lines, the dimension line and its
+    label (the value is computed from the points). Mirrors dimensionLine in the TypeScript engine."""
+    length = math.hypot(d.end.x - d.start.x, d.end.y - d.start.y)
+    ux, uy = (d.end.x - d.start.x) / length, (d.end.y - d.start.y) / length
+    shift = lambda q: (_half_up(q.x - uy * d.offsetMm), _half_up(q.y + ux * d.offsetMm))  # noqa: E731
+    a, b = shift(d.start), shift(d.end)
+    angle = math.degrees(math.atan2(uy, ux))
+    if angle > 90 or angle < -90:
+        angle += 180  # keep the figure upright
+    return [
+        {"type": "line", "points": [_xy(d.start), a]},
+        {"type": "line", "points": [_xy(d.end), b]},
+        {"type": "line", "points": [a, b]},
+        {"type": "text", "position": ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), "center": True,
+         "text": f"{length / 1000:.3f}", "height": DIMENSION_TEXT_MM, "rotation": angle % 360},
+    ]
+
+
 def model_to_primitives(model: BuildingModel) -> tuple[list, list]:
     """(layers, primitives) in millimetres."""
     names = _layer_names(model)
@@ -119,7 +143,13 @@ def model_to_primitives(model: BuildingModel) -> tuple[list, list]:
     out = []
     for d in model.drawings:
         item = {"layer": names[d.layerId]}
-        if d.type == "line":
+        if d.type == "dimension":
+            out += [{"layer": item["layer"], **part} for part in dimension_parts(d)]
+            continue
+        if d.type == "text":
+            item.update(type="text", position=_xy(d.position), text=d.text, height=d.heightMm,
+                        rotation=d.rotationDeg, center=False)
+        elif d.type == "line":
             item.update(type="line", points=[_xy(d.start), _xy(d.end)])
         elif d.type == "polyline":
             item.update(type="polyline", points=[_xy(p) for p in d.points], closed=d.closed)

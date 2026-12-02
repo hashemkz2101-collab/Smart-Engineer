@@ -50,7 +50,7 @@ export const SNAP_LABELS: Record<SnapKind, string> = {
   endpoint: "سر خط", midpoint: "وسط", center: "مرکز", quadrant: "ربع دایره", grid: "شبکه", free: "",
 };
 
-export const DRAWING_LABELS = { line: "خط", polyline: "چندخطی", circle: "دایره", arc: "کمان", curve: "منحنی" } as const;
+export const DRAWING_LABELS = { line: "خط", polyline: "چندخطی", circle: "دایره", arc: "کمان", curve: "منحنی", text: "متن", dimension: "اندازه‌گذاری" } as const;
 
 const ERRORS: Record<string, string> = {
   nothing_selected: "ابتدا اجزا را انتخاب کنید.",

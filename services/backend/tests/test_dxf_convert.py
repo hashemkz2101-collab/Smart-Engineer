@@ -191,3 +191,33 @@ def test_nothing_usable_and_too_much_are_refused():
     with pytest.raises(DxfError, match="too_many_drawings"):
         convert.import_primitives(
             BuildingModel.model_validate(empty_model()), [], [line] * 20_001, "mm")
+
+
+def test_text_and_dimension_are_exported_as_plain_geometry():
+    data = empty_model()
+    data["drawings"] = [
+        drawing(1, "text", position=p(1000, 2000), text="اتاق", heightMm=250, rotationDeg=90.0),
+        drawing(2, "dimension", start=p(0, 0), end=p(4000, 0), offsetMm=600),
+        drawing(3, "dimension", start=p(0, 0), end=p(-3000, -4000), offsetMm=0),
+    ]
+    model = BuildingModel.model_validate(data)
+    assert check_model(model) == []
+    _, out = convert.model_to_primitives(model)
+    assert out[0] == {"layer": out[0]["layer"], "type": "text", "position": (1000, 2000), "text": "اتاق",
+                      "height": 250, "rotation": 90.0, "center": False}
+    lines = [o["points"] for o in out[1:4] if o["type"] == "line"]
+    assert lines == [[(0, 0), (0, 600)], [(4000, 0), (4000, 600)], [(0, 600), (4000, 600)]]
+    label = out[4]
+    assert (label["text"], label["position"], label["rotation"], label["center"]) == \
+        ("4.000", (2000.0, 600.0), 0.0, True)
+    diagonal = out[-1]  # 3-4-5 triangle: length 5, pointing down-left so the figure is turned upright
+    assert diagonal["text"] == "5.000" and 0 <= diagonal["rotation"] < 360
+    assert round(diagonal["rotation"], 3) == round((math.degrees(math.atan2(-4, -3)) + 180) % 360, 3)
+
+
+def test_dimension_math_matches_the_typescript_engine():
+    # same numbers as the dimension test in packages/cad-engine/test/engine.test.ts
+    data = empty_model()
+    data["drawings"] = [drawing(1, "dimension", start=p(0, 0), end=p(4000, 0), offsetMm=600)]
+    parts = convert.dimension_parts(BuildingModel.model_validate(data).drawings[0])
+    assert parts[2]["points"] == [(0, 600), (4000, 600)]

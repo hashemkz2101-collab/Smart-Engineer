@@ -29,6 +29,10 @@ function candidates(m: BuildingModel, extra: Point[]): Snap[] {
       for (const p of primitives(d)) if (p.kind === "segment") addSegments([[p.a, p.b]]);
     } else if (d.type === "curve") {
       for (const point of d.points) out.push({ point, kind: "endpoint" });
+    } else if (d.type === "text") {
+      out.push({ point: d.position, kind: "endpoint" });
+    } else if (d.type === "dimension") {
+      out.push({ point: d.start, kind: "endpoint" }, { point: d.end, kind: "endpoint" });
     } else {
       const at = (deg: number) => roundPoint(polar(d.center, d.radiusMm, deg));
       out.push({ point: d.center, kind: "center" });

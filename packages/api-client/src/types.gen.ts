@@ -17,11 +17,11 @@ export type ArcDrawing = {
 };
 
 export type BuildingModel = {
-  drawings: Array<LineDrawing | PolylineDrawing | CircleDrawing | ArcDrawing | CurveDrawing>;
+  drawings: Array<LineDrawing | PolylineDrawing | CircleDrawing | ArcDrawing | CurveDrawing | TextDrawing | DimensionDrawing>;
   elements: Array<Wall>;
   layers: Array<Layer>;
   levels: Array<Level>;
-  schemaVersion: 3;
+  schemaVersion: 4;
   site: Site;
   units: "mm";
 };
@@ -44,6 +44,17 @@ export type CurveDrawing = {
   locked: boolean;
   points: Array<Point>;
   type: "curve";
+};
+
+export type DimensionDrawing = {
+  end: Point;
+  id: string;
+  layerId: string;
+  levelId: string | null;
+  locked: boolean;
+  offsetMm: number;
+  start: Point;
+  type: "dimension";
 };
 
 export type DxfPreview = {
@@ -174,6 +185,18 @@ export type SessionOut = {
 export type Site = {
   boundary: Array<Point> | null;
   northAngleDeg: number | null;
+};
+
+export type TextDrawing = {
+  heightMm: number;
+  id: string;
+  layerId: string;
+  levelId: string | null;
+  locked: boolean;
+  position: Point;
+  rotationDeg: number;
+  text: string;
+  type: "text";
 };
 
 export type ValidationError = {

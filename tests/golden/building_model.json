@@ -328,7 +328,7 @@
   {
    "name": "empty",
    "model": {
-    "schemaVersion": 3,
+    "schemaVersion": 4,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -352,7 +352,7 @@
   {
    "name": "valid",
    "model": {
-    "schemaVersion": 3,
+    "schemaVersion": 4,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -400,7 +400,7 @@
   {
    "name": "duplicate_id",
    "model": {
-    "schemaVersion": 3,
+    "schemaVersion": 4,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -450,7 +450,7 @@
   {
    "name": "unknown_level",
    "model": {
-    "schemaVersion": 3,
+    "schemaVersion": 4,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -500,7 +500,7 @@
   {
    "name": "zero_wall",
    "model": {
-    "schemaVersion": 3,
+    "schemaVersion": 4,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -550,7 +550,7 @@
   {
    "name": "bad_site",
    "model": {
-    "schemaVersion": 3,
+    "schemaVersion": 4,
     "units": "mm",
     "site": {
      "boundary": [
@@ -593,7 +593,7 @@
   {
    "name": "bad_elevation",
    "model": {
-    "schemaVersion": 3,
+    "schemaVersion": 4,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -625,7 +625,7 @@
   {
    "name": "all_drawings",
    "model": {
-    "schemaVersion": 3,
+    "schemaVersion": 4,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -723,7 +723,7 @@
   {
    "name": "unknown_layer",
    "model": {
-    "schemaVersion": 3,
+    "schemaVersion": 4,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -789,7 +789,7 @@
   {
    "name": "unknown_drawing_level",
    "model": {
-    "schemaVersion": 3,
+    "schemaVersion": 4,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -855,7 +855,7 @@
   {
    "name": "zero_line",
    "model": {
-    "schemaVersion": 3,
+    "schemaVersion": 4,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -921,7 +921,7 @@
   {
    "name": "short_closed_polyline",
    "model": {
-    "schemaVersion": 3,
+    "schemaVersion": 4,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -990,7 +990,7 @@
   {
    "name": "repeated_closing_point",
    "model": {
-    "schemaVersion": 3,
+    "schemaVersion": 4,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1067,7 +1067,7 @@
   {
    "name": "zero_radius",
    "model": {
-    "schemaVersion": 3,
+    "schemaVersion": 4,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1130,7 +1130,7 @@
   {
    "name": "far_circle",
    "model": {
-    "schemaVersion": 3,
+    "schemaVersion": 4,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1193,7 +1193,7 @@
   {
    "name": "no_layers",
    "model": {
-    "schemaVersion": 3,
+    "schemaVersion": 4,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1235,7 +1235,7 @@
   {
    "name": "duplicate_drawing_id",
    "model": {
-    "schemaVersion": 3,
+    "schemaVersion": 4,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1301,7 +1301,7 @@
   {
    "name": "arc_and_curve",
    "model": {
-    "schemaVersion": 3,
+    "schemaVersion": 4,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1386,7 +1386,7 @@
   {
    "name": "arc_without_sweep",
    "model": {
-    "schemaVersion": 3,
+    "schemaVersion": 4,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1451,7 +1451,7 @@
   {
    "name": "arc_zero_radius",
    "model": {
-    "schemaVersion": 3,
+    "schemaVersion": 4,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1516,7 +1516,7 @@
   {
    "name": "short_curve",
    "model": {
-    "schemaVersion": 3,
+    "schemaVersion": 4,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1577,6 +1577,311 @@
    "errors": [
     "degenerate_drawing"
    ]
+  },
+  {
+   "name": "text_and_dimension",
+   "model": {
+    "schemaVersion": 4,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [],
+    "elements": [],
+    "layers": [
+     {
+      "id": "layer-0",
+      "name": "لایه پایه",
+      "color": "#e6e9ec",
+      "visible": true,
+      "locked": false
+     }
+    ],
+    "drawings": [
+     {
+      "id": "t1",
+      "type": "text",
+      "position": {
+       "x": 1000,
+       "y": 2000
+      },
+      "text": "اتاق خواب 12 m²",
+      "heightMm": 250,
+      "rotationDeg": 90,
+      "layerId": "layer-0",
+      "levelId": null,
+      "locked": false
+     },
+     {
+      "id": "m1",
+      "type": "dimension",
+      "start": {
+       "x": 0,
+       "y": 0
+      },
+      "end": {
+       "x": 4000,
+       "y": 0
+      },
+      "offsetMm": -600,
+      "layerId": "layer-0",
+      "levelId": null,
+      "locked": false
+     }
+    ]
+   },
+   "errors": []
+  },
+  {
+   "name": "dimension_valid_negative_offset",
+   "model": {
+    "schemaVersion": 4,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [],
+    "elements": [],
+    "layers": [
+     {
+      "id": "layer-0",
+      "name": "لایه پایه",
+      "color": "#e6e9ec",
+      "visible": true,
+      "locked": false
+     }
+    ],
+    "drawings": [
+     {
+      "id": "m1",
+      "type": "dimension",
+      "start": {
+       "x": 0,
+       "y": 0
+      },
+      "end": {
+       "x": 4000,
+       "y": 0
+      },
+      "offsetMm": -600,
+      "layerId": "layer-0",
+      "levelId": null,
+      "locked": false
+     }
+    ]
+   },
+   "errors": []
+  },
+  {
+   "name": "text_blank",
+   "model": {
+    "schemaVersion": 4,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [],
+    "elements": [],
+    "layers": [
+     {
+      "id": "layer-0",
+      "name": "لایه پایه",
+      "color": "#e6e9ec",
+      "visible": true,
+      "locked": false
+     }
+    ],
+    "drawings": [
+     {
+      "id": "t1",
+      "type": "text",
+      "position": {
+       "x": 1000,
+       "y": 2000
+      },
+      "text": "   ",
+      "heightMm": 250,
+      "rotationDeg": 90,
+      "layerId": "layer-0",
+      "levelId": null,
+      "locked": false
+     }
+    ]
+   },
+   "errors": [
+    "degenerate_drawing"
+   ]
+  },
+  {
+   "name": "text_zero_height",
+   "model": {
+    "schemaVersion": 4,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [],
+    "elements": [],
+    "layers": [
+     {
+      "id": "layer-0",
+      "name": "لایه پایه",
+      "color": "#e6e9ec",
+      "visible": true,
+      "locked": false
+     }
+    ],
+    "drawings": [
+     {
+      "id": "t1",
+      "type": "text",
+      "position": {
+       "x": 1000,
+       "y": 2000
+      },
+      "text": "اتاق خواب 12 m²",
+      "heightMm": 0,
+      "rotationDeg": 90,
+      "layerId": "layer-0",
+      "levelId": null,
+      "locked": false
+     }
+    ]
+   },
+   "errors": [
+    "degenerate_drawing"
+   ]
+  },
+  {
+   "name": "text_too_tall",
+   "model": {
+    "schemaVersion": 4,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [],
+    "elements": [],
+    "layers": [
+     {
+      "id": "layer-0",
+      "name": "لایه پایه",
+      "color": "#e6e9ec",
+      "visible": true,
+      "locked": false
+     }
+    ],
+    "drawings": [
+     {
+      "id": "t1",
+      "type": "text",
+      "position": {
+       "x": 1000,
+       "y": 2000
+      },
+      "text": "اتاق خواب 12 m²",
+      "heightMm": 100000000,
+      "rotationDeg": 90,
+      "layerId": "layer-0",
+      "levelId": null,
+      "locked": false
+     }
+    ]
+   },
+   "errors": [
+    "invalid_drawing_coordinate"
+   ]
+  },
+  {
+   "name": "dimension_same_points",
+   "model": {
+    "schemaVersion": 4,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [],
+    "elements": [],
+    "layers": [
+     {
+      "id": "layer-0",
+      "name": "لایه پایه",
+      "color": "#e6e9ec",
+      "visible": true,
+      "locked": false
+     }
+    ],
+    "drawings": [
+     {
+      "id": "m1",
+      "type": "dimension",
+      "start": {
+       "x": 0,
+       "y": 0
+      },
+      "end": {
+       "x": 0,
+       "y": 0
+      },
+      "offsetMm": -600,
+      "layerId": "layer-0",
+      "levelId": null,
+      "locked": false
+     }
+    ]
+   },
+   "errors": [
+    "degenerate_drawing"
+   ]
+  },
+  {
+   "name": "dimension_huge_offset",
+   "model": {
+    "schemaVersion": 4,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [],
+    "elements": [],
+    "layers": [
+     {
+      "id": "layer-0",
+      "name": "لایه پایه",
+      "color": "#e6e9ec",
+      "visible": true,
+      "locked": false
+     }
+    ],
+    "drawings": [
+     {
+      "id": "m1",
+      "type": "dimension",
+      "start": {
+       "x": 0,
+       "y": 0
+      },
+      "end": {
+       "x": 4000,
+       "y": 0
+      },
+      "offsetMm": 1000000000,
+      "layerId": "layer-0",
+      "levelId": null,
+      "locked": false
+     }
+    ]
+   },
+   "errors": [
+    "invalid_drawing_coordinate"
+   ]
   }
  ],
  "upgrades": [
@@ -1593,7 +1898,7 @@
     "elements": []
    },
    "to": {
-    "schemaVersion": 3,
+    "schemaVersion": 4,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1650,7 +1955,7 @@
     ]
    },
    "to": {
-    "schemaVersion": 3,
+    "schemaVersion": 4,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1791,7 +2096,7 @@
     ]
    },
    "to": {
-    "schemaVersion": 3,
+    "schemaVersion": 4,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1881,6 +2186,75 @@
        "y": 5
       },
       "radiusMm": 10
+     }
+    ]
+   }
+  },
+  {
+   "name": "drawings_v3",
+   "from": {
+    "schemaVersion": 3,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [],
+    "elements": [],
+    "layers": [
+     {
+      "id": "layer-0",
+      "name": "لایه پایه",
+      "color": "#e6e9ec",
+      "visible": true,
+      "locked": false
+     }
+    ],
+    "drawings": [
+     {
+      "id": "c1",
+      "type": "circle",
+      "center": {
+       "x": 0,
+       "y": 0
+      },
+      "radiusMm": 500,
+      "layerId": "layer-0",
+      "levelId": null,
+      "locked": false
+     }
+    ]
+   },
+   "to": {
+    "schemaVersion": 4,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [],
+    "elements": [],
+    "layers": [
+     {
+      "id": "layer-0",
+      "name": "لایه پایه",
+      "color": "#e6e9ec",
+      "visible": true,
+      "locked": false
+     }
+    ],
+    "drawings": [
+     {
+      "id": "c1",
+      "type": "circle",
+      "center": {
+       "x": 0,
+       "y": 0
+      },
+      "radiusMm": 500,
+      "layerId": "layer-0",
+      "levelId": null,
+      "locked": false
      }
     ]
    }

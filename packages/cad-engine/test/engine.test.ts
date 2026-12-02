@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkModel, emptyModel, type BuildingModel, type Drawing, type Point } from "@smart-engineer/building-model";
 import {
-  CadError, HISTORY_LIMIT, replaceModel, applyCommand, boundsOf, createHistory, execute, finish, fit, gridStep,
+  CadError, HISTORY_LIMIT, dimensionLine, replaceModel, transformDrawing, trim, applyCommand, boundsOf, createHistory, execute, finish, fit, gridStep,
   normaliseNumberText, ortho, parseCoordinate, parseLength, pick, redo, snap, toScreen, toWorld,
   toolClick, undo, zoomAt, pan, type Command, type ToolContext, type ToolName,
 } from "../src/index.js";
@@ -197,4 +197,49 @@ test("replaceModel is one undoable step and clears redo", () => {
   const back = undo(h1);
   assert.equal(back.present, h0.present);
   assert.equal(replaceModel(back, replaced).future.length, 0);
+});
+
+const text = (id: string): Drawing => ({ ...common, id, type: "text", position: P(1000, 2000), text: "اتاق", heightMm: 250, rotationDeg: 0 });
+const dimension = (id: string): Drawing => ({ ...common, id, type: "dimension", start: P(0, 0), end: P(4000, 0), offsetMm: 600 });
+
+test("a dimension line lies on the left of start -> end and its value is computed", () => {
+  const l = dimensionLine(dimension("m") as Extract<Drawing, { type: "dimension" }>);
+  assert.deepEqual([l.a, l.b, l.lengthMm], [P(0, 600), P(4000, 600), 4000]);
+  const diagonal = dimensionLine({ ...dimension("m"), start: P(0, 0), end: P(3000, 4000), offsetMm: 0 } as never);
+  assert.equal(diagonal.lengthMm, 5000);
+});
+
+test("text and dimensions are visible to pick, bounds and snap", () => {
+  const m = withDrawings(text("t"), dimension("m"));
+  assert.equal(pick(m, P(1000, 2000), 50)?.id, "t");
+  assert.equal(pick(m, P(2000, 600), 50)?.id, "m");
+  const b = boundsOf(m.drawings)!;
+  assert.deepEqual([b.minX, b.minY, b.maxX, b.maxY], [0, 0, 4000, 2000]);
+  const s = snap(m, P(4010, 5), { toleranceMm: 50, objects: true, gridMm: null });
+  assert.deepEqual([s.point, s.kind], [P(4000, 0), "endpoint"]);
+});
+
+test("transforms keep text readable and keep the dimension on the same side", () => {
+  const t = text("t") as Extract<Drawing, { type: "text" }>;
+  const m = dimension("m") as Extract<Drawing, { type: "dimension" }>;
+  const turned = transformDrawing(t, { kind: "rotate", about: P(0, 0), deg: 90 }) as typeof t;
+  assert.deepEqual([turned.position, turned.rotationDeg], [P(-2000, 1000), 90]);
+  const mirrored = transformDrawing(t, { kind: "mirror", axis: "x", at: 0 }) as typeof t;
+  assert.deepEqual([mirrored.position, mirrored.rotationDeg], [P(-1000, 2000), 0]);
+  assert.equal((transformDrawing(t, { kind: "scale", about: P(0, 0), factor: 2 }) as typeof t).heightMm, 500);
+  const flipped = transformDrawing(m, { kind: "mirror", axis: "y", at: 0 }) as typeof m;
+  const before = dimensionLine(m), after = dimensionLine(flipped);
+  assert.deepEqual([after.a.y, before.a.y], [-600, 600]);
+  const scaled = transformDrawing(m, { kind: "scale", about: P(0, 0), factor: -2 }) as typeof m;
+  assert.deepEqual([dimensionLine(scaled).a, scaled.offsetMm], [P(0, -1200), 1200]);
+});
+
+test("trim does not accept text or dimensions", () => {
+  const m = withDrawings(text("t"), dimension("m"), line("l"));
+  assert.throws(() => trim(m, "t", P(1000, 2000), () => "x"), code("unsupported_object"));
+  assert.throws(() => trim(m, "m", P(1000, 600), () => "x"), code("unsupported_object"));
+});
+
+test("model checks accept text and dimensions", () => {
+  assert.deepEqual(checkModel(withDrawings(text("t"), dimension("m"))), []);
 });

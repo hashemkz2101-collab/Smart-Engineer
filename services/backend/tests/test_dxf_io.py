@@ -120,3 +120,22 @@ def test_nested_blocks_are_bounded():
 def test_rejects_what_it_cannot_read(data, code):
     with pytest.raises(DxfError, match=code):
         read_dxf(data, "mm")
+
+
+def test_text_and_dimension_reach_the_file_and_pass_the_audit():
+    data = empty_model()
+    base = {"layerId": "layer-0", "levelId": None, "locked": False}
+    data["drawings"] = [
+        {"id": "t", "type": "text", "position": {"x": 1000, "y": 2000}, "text": "اتاق خواب",
+         "heightMm": 250, "rotationDeg": 90.0, **base},
+        {"id": "m", "type": "dimension", "start": {"x": 0, "y": 0}, "end": {"x": 4000, "y": 0},
+         "offsetMm": 600, **base},
+    ]
+    written = write_dxf(*model_to_primitives(BuildingModel.model_validate(data)))
+    doc = ezdxf.read(io.StringIO(written.decode("utf-8")))
+    assert not doc.audit().has_errors
+    texts = [e for e in doc.modelspace() if e.dxftype() == "TEXT"]
+    assert sorted(e.dxf.text for e in texts) == ["4.000", "اتاق خواب"]
+    note = next(e for e in texts if e.dxf.text == "اتاق خواب")
+    assert (note.dxf.height, note.dxf.rotation) == (250, 90)
+    assert [e.dxftype() for e in doc.modelspace()].count("LINE") == 3

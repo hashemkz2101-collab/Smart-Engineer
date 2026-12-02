@@ -4,6 +4,7 @@ from itertools import islice
 
 import ezdxf
 from ezdxf import colors, recover, units
+from ezdxf.enums import TextEntityAlignment
 
 from .convert import UNIT_MM, DxfError
 
@@ -36,6 +37,12 @@ def write_dxf(layers: list, primitives: list) -> bytes:
             space.add_circle(p["center"], p["radius"], dxfattribs=attributes)
         elif p["type"] == "arc":
             space.add_arc(p["center"], p["radius"], p["start"], p["end"], dxfattribs=attributes)
+        elif p["type"] == "text":
+            # a text anchors at its lower-left corner; a dimension label is centred on its line
+            label = space.add_text(p["text"], height=p["height"], rotation=p["rotation"],
+                                   dxfattribs=attributes)
+            label.set_placement(p["position"], align=TextEntityAlignment.BOTTOM_CENTER
+                                if p["center"] else TextEntityAlignment.BOTTOM_LEFT)
         else:
             space.add_open_spline(p["controls"], degree=p["degree"], knots=p["knots"],
                                   dxfattribs=attributes)
