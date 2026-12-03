@@ -7,10 +7,11 @@ description: "CAD and BIM: 2D/3D geometry, layers, dimensions, coordinates, DXF,
 
 ## What exists (verify before relying)
 
-2D lines, polylines, rectangles, circles, arcs, curves and site boundary; layers; move, copy,
-rotate, scale, mirror, offset, trim, extend, fillet, chamfer; snap; undo/redo. Walls and levels
-are defined in the model without UI. DXF export and import preview exist in the backend only (no
-UI). No 3D, dimensions, text, blocks, DWG, IFC or PDF.
+2D lines, polylines, rectangles, circles, arcs, curves, text, aligned dimensions, structural axes
+and site boundary; layers; move, copy, rotate, scale, mirror, offset, trim, extend, fillet,
+chamfer; edit after drawing (text, dimension offset, radius); snap; undo/redo; DXF export and
+import in the editor. Walls and levels are defined in the model without UI. No 3D, blocks, DWG,
+IFC or PDF. The handoff file lists what is verified; if this list and the code differ, the code wins.
 
 ## Non-negotiable
 
