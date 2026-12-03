@@ -89,9 +89,50 @@
         "title": "ArcDrawing",
         "type": "object"
       },
+      "Axis": {
+        "additionalProperties": false,
+        "description": "Version 5. A structural grid line; labels are unique (compared without case and spaces).",
+        "properties": {
+          "end": {
+            "$ref": "#/components/schemas/Point"
+          },
+          "id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 200,
+            "pattern": "^[^\\x00]*$",
+            "title": "Label",
+            "type": "string"
+          },
+          "start": {
+            "$ref": "#/components/schemas/Point"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "start",
+          "end"
+        ],
+        "title": "Axis",
+        "type": "object"
+      },
       "BuildingModel": {
         "additionalProperties": false,
         "properties": {
+          "axes": {
+            "items": {
+              "$ref": "#/components/schemas/Axis"
+            },
+            "maxItems": 500,
+            "title": "Axes",
+            "type": "array"
+          },
           "drawings": {
             "items": {
               "discriminator": {
@@ -159,7 +200,7 @@
             "type": "array"
           },
           "schemaVersion": {
-            "const": 4,
+            "const": 5,
             "title": "Schemaversion",
             "type": "integer"
           },
@@ -179,7 +220,8 @@
           "levels",
           "elements",
           "layers",
-          "drawings"
+          "drawings",
+          "axes"
         ],
         "title": "BuildingModel",
         "type": "object"

@@ -140,13 +140,14 @@ def test_reset_without_email_configuration(app, client):
 
 def model_with_site():
     return {
-        "schemaVersion": 4, "units": "mm",
+        "schemaVersion": 5, "units": "mm",
         "site": {"boundary": [{"x": 0, "y": 0}, {"x": 9000, "y": 0}, {"x": 0, "y": 9000}],
                  "northAngleDeg": 0},
         "levels": [{"id": "l0", "name": "همکف", "elevationMm": 0}], "elements": [],
         "layers": [default_layer()],
         "drawings": [{"id": "d1", "type": "circle", "layerId": "layer-0", "levelId": None,
                       "locked": False, "center": {"x": 0, "y": 0}, "radiusMm": 500}],
+        "axes": [{"id": "a1", "label": "A", "start": {"x": 0, "y": 0}, "end": {"x": 9000, "y": 0}}],
     }
 
 
@@ -244,7 +245,7 @@ def test_old_versions_are_upgraded_on_read_and_left_untouched(app, client):
         db.execute(update(ProjectVersion).values(model=old))
         db.commit()
     base = f"/api/v1/projects/{pid}"
-    assert client.get(base, headers=headers).json()["model"]["schemaVersion"] == 4
+    assert client.get(base, headers=headers).json()["model"]["schemaVersion"] == 5
     assert client.get(f"{base}/versions/1", headers=headers).json()["model"]["drawings"] == []
     restored = client.post(f"{base}/versions/1/restore", headers=headers, json={"base_version": 1})
     assert restored.status_code == 201

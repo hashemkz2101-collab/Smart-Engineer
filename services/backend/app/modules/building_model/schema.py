@@ -5,7 +5,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .geometry import MAX_COORD_MM, GeometryError, is_valid_point, validate_polygon
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
+MAX_AXES = 500
+MAX_AXIS_LABEL = 20
 MAX_TEXT_LENGTH = 500
 DEFAULT_LAYER_ID = "layer-0"
 MAX_LAYERS = 200
@@ -125,14 +127,23 @@ Drawing = Annotated[
 ]
 
 
+class Axis(Strict):
+    """Version 5. A structural grid line; labels are unique (compared without case and spaces)."""
+    id: Id
+    label: str = Field(max_length=200, pattern=NO_NUL)  # the 20 character limit is a semantic check
+    start: Point
+    end: Point
+
+
 class BuildingModel(Strict):
-    schemaVersion: Literal[4]
+    schemaVersion: Literal[5]
     units: Literal["mm"]
     site: Site
     levels: list[Level] = Field(max_length=MAX_LEVELS)
     elements: list[Wall] = Field(max_length=MAX_ELEMENTS)
     layers: list[Layer] = Field(max_length=MAX_LAYERS)
     drawings: list[Drawing] = Field(max_length=MAX_DRAWINGS)
+    axes: list[Axis] = Field(max_length=MAX_AXES)
 
 
 def empty_model() -> dict:
@@ -144,6 +155,7 @@ def empty_model() -> dict:
         "elements": [],
         "layers": [default_layer()],
         "drawings": [],
+        "axes": [],
     }
 
 
@@ -157,11 +169,11 @@ def upgrade_model(raw: dict) -> dict:
     version = raw.get("schemaVersion")
     if version == SCHEMA_VERSION:
         return raw
-    if version in (2, 3):  # versions 3 and 4 only added drawing types
-        return {**raw, "schemaVersion": SCHEMA_VERSION}
+    if version in (2, 3, 4):  # 3 and 4 only added drawing types; 5 added the axes
+        return {**raw, "schemaVersion": SCHEMA_VERSION, "axes": []}
     if version == 1:
         return {**raw, "schemaVersion": SCHEMA_VERSION,
-                "layers": [default_layer()], "drawings": []}
+                "layers": [default_layer()], "drawings": [], "axes": []}
     raise ValueError("unsupported_schema_version")
 
 
@@ -204,7 +216,7 @@ def check_model(m: BuildingModel) -> list[str]:
     errors: list[str] = []
     if not m.layers:
         errors.append("no_layers")
-    ids = [i.id for group in (m.levels, m.elements, m.layers, m.drawings) for i in group]
+    ids = [i.id for group in (m.levels, m.elements, m.layers, m.drawings, m.axes) for i in group]
     if len(set(ids)) != len(ids):
         errors.append("duplicate_id")
     if m.site.boundary is not None:
@@ -230,4 +242,10 @@ def check_model(m: BuildingModel) -> list[str]:
         errors.append("unknown_drawing_level")
     found = {_drawing_error(d) for d in m.drawings}
     errors += [c for c in ("invalid_drawing_coordinate", "degenerate_drawing") if c in found]
+    if any(not a.label.strip() or len(a.label) > MAX_AXIS_LABEL or not is_valid_point((a.start.x, a.start.y))
+           or not is_valid_point((a.end.x, a.end.y)) or a.start == a.end for a in m.axes):
+        errors.append("invalid_axis")
+    labels = [a.label.strip().lower() for a in m.axes]
+    if len(set(labels)) != len(labels):
+        errors.append("duplicate_axis_label")
     return errors

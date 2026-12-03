@@ -18,6 +18,9 @@ DIMENSION_TEXT_MM = 200
 INSUNITS = {1: "in", 2: "ft", 4: "mm", 5: "cm", 6: "m", 14: "dm"}
 SITE_LAYER = "SE-SITE"
 WALL_LAYER = "SE-WALLS"
+AXES_LAYER = "SE-AXES"
+AXIS_LABEL_MM = 250
+AXIS_LABEL_GAP_MM = 400  # the label sits this far beyond the start of the axis
 BAD_NAME = re.compile(r'[<>/\\":;?*|=,`\x00-\x1f]')
 MAX_DXF_NAME = 255
 SPLINE_TOLERANCE = 0.01  # mm, for recognising curves written by this application
@@ -88,7 +91,7 @@ def recognise_curve(primitive: dict, factor: float):
 
 def _layer_names(model: BuildingModel) -> dict:
     """DXF names are unique without regard to case and exclude some characters."""
-    used = {"0", "defpoints", SITE_LAYER.lower(), WALL_LAYER.lower()}
+    used = {"0", "defpoints", SITE_LAYER.lower(), WALL_LAYER.lower(), AXES_LAYER.lower()}
     names = {}
     for layer in model.layers:
         base = BAD_NAME.sub("_", layer.name).strip()[:MAX_DXF_NAME - 10] or "layer"
@@ -165,6 +168,16 @@ def model_to_primitives(model: BuildingModel) -> tuple[list, list]:
         layers.append({"name": SITE_LAYER, "color": "#00ff00", "visible": True, "locked": False})
         out.append({"type": "polyline", "layer": SITE_LAYER, "closed": True,
                     "points": [_xy(p) for p in model.site.boundary]})
+    if model.axes:
+        layers.append({"name": AXES_LAYER, "color": "#ffaa00", "visible": True, "locked": False})
+        for a in model.axes:
+            length = math.hypot(a.end.x - a.start.x, a.end.y - a.start.y)
+            ux, uy = (a.end.x - a.start.x) / length, (a.end.y - a.start.y) / length
+            out.append({"type": "line", "layer": AXES_LAYER, "points": [_xy(a.start), _xy(a.end)]})
+            out.append({"type": "text", "layer": AXES_LAYER, "center": True, "text": a.label,
+                        "height": AXIS_LABEL_MM, "rotation": 0,
+                        "position": (a.start.x - ux * AXIS_LABEL_GAP_MM,
+                                     a.start.y - uy * AXIS_LABEL_GAP_MM)})
     if model.elements:
         layers.append({"name": WALL_LAYER, "color": "#ffbf00", "visible": True, "locked": False})
         out += [{"type": "polyline", "layer": WALL_LAYER, "closed": True,

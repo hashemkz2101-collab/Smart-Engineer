@@ -16,12 +16,20 @@ export type ArcDrawing = {
   type: "arc";
 };
 
+export type Axis = {
+  end: Point;
+  id: string;
+  label: string;
+  start: Point;
+};
+
 export type BuildingModel = {
+  axes: Array<Axis>;
   drawings: Array<LineDrawing | PolylineDrawing | CircleDrawing | ArcDrawing | CurveDrawing | TextDrawing | DimensionDrawing>;
   elements: Array<Wall>;
   layers: Array<Layer>;
   levels: Array<Level>;
-  schemaVersion: 4;
+  schemaVersion: 5;
   site: Site;
   units: "mm";
 };

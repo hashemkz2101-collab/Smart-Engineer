@@ -1,6 +1,6 @@
 import {
-  MAX_DRAWINGS, MAX_LAYERS, drawingError, validatePolygon, GeometryError,
-  type BuildingModel, type Drawing, type Layer, type Point,
+  MAX_AXES, MAX_DRAWINGS, MAX_LAYERS, axisKey, drawingError, isValidAxis, validatePolygon, GeometryError,
+  type Axis, type BuildingModel, type Drawing, type Layer, type Point,
 } from "@smart-engineer/building-model";
 import { transformDrawing, type Transform } from "./geometry.js";
 import { normaliseDeg } from "./primitives.js";
@@ -31,6 +31,9 @@ export type Command =
   | { type: "copy"; ids: string[]; newIds: string[]; transform: Transform }
   | { type: "replace"; remove: string[]; add: Drawing[] } // result of trim, fillet and the like
   | { type: "edit"; id: string; edit: DrawingEdit }
+  | { type: "addAxis"; axis: Axis }
+  | { type: "updateAxis"; id: string; label: string }
+  | { type: "removeAxis"; id: string }
   | { type: "setSite"; boundary: Point[] | null }
   | { type: "addLayer"; layer: Layer }
   | { type: "updateLayer"; id: string; changes: Partial<Omit<Layer, "id">> }
@@ -120,6 +123,25 @@ export function applyCommand(m: BuildingModel, c: Command): BuildingModel {
       const next = checked(editDrawing(target!, c.edit));
       return { ...m, drawings: m.drawings.map((d) => (d.id === c.id ? next : d)) };
     }
+    case "addAxis": {
+      if (m.axes.length >= MAX_AXES) throw new CadError("too_many_axes");
+      const ids = [...m.levels, ...m.elements, ...m.layers, ...m.drawings, ...m.axes].map((i) => i.id);
+      if (ids.includes(c.axis.id)) throw new CadError("duplicate_id");
+      if (!isValidAxis(c.axis)) throw new CadError("invalid_axis");
+      if (m.axes.some((a) => axisKey(a.label) === axisKey(c.axis.label))) throw new CadError("duplicate_axis_label");
+      return { ...m, axes: [...m.axes, { ...c.axis, label: c.axis.label.trim() }] };
+    }
+    case "updateAxis": {
+      const target = m.axes.find((a) => a.id === c.id);
+      if (!target) throw new CadError("unknown_axis");
+      const next = { ...target, label: c.label.trim() };
+      if (!isValidAxis(next)) throw new CadError("invalid_axis");
+      if (m.axes.some((a) => a.id !== c.id && axisKey(a.label) === axisKey(next.label))) throw new CadError("duplicate_axis_label");
+      return { ...m, axes: m.axes.map((a) => (a.id === c.id ? next : a)) };
+    }
+    case "removeAxis":
+      if (!m.axes.some((a) => a.id === c.id)) throw new CadError("unknown_axis");
+      return { ...m, axes: m.axes.filter((a) => a.id !== c.id) };
     case "setSite": {
       if (c.boundary) {
         try { validatePolygon(c.boundary); }
