@@ -14,7 +14,7 @@ import { api, message } from "../session";
 import { Canvas } from "./canvas";
 import { DynamicBox, type BoxField } from "./dynamic-box";
 import { DxfDialog } from "./dxf-dialog";
-import { Layers, Properties } from "./panels";
+import { Axes, Layers, Properties } from "./panels";
 import {
   FIELD_LABELS, HINTS, dxfErrorText, SNAP_LABELS, TOOL_GROUPS, TOOL_PARAMS, errorText, metres, parameterMm, type Param,
 } from "./labels";
@@ -42,7 +42,7 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
   const [pointer, setPointer] = useState<Point | null>(null);
   const [values, setValues] = useState<Values>({});
   const [params, setParams] = useState<Record<Param, string>>(
-    { distance: "0.5", filletRadius: "0.5", chamferFirst: "0.5", chamferSecond: "0.5", text: "", textHeight: "0.25" });
+    { distance: "0.5", filletRadius: "0.5", chamferFirst: "0.5", chamferSecond: "0.5", text: "", textHeight: "0.25", axisLabel: "" });
   const [first, setFirst] = useState<{ id: string; point: Point } | null>(null);
   const [anchor, setAnchor] = useState<Point | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -55,7 +55,7 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
   const selection = picked.filter((id) => model.drawings.some((d) => d.id === id && isVisible(model, d)));
 
   const fitAll = useCallback((width: number, height: number) => {
-    setView(fit(boundsOf(model.drawings, model.site.boundary ?? []), width, height));
+    setView(fit(boundsOf(model.drawings, [...(model.site.boundary ?? []), ...model.axes.flatMap((a) => [a.start, a.end])]), width, height));
   }, [model]);
 
   useEffect(() => {
@@ -88,24 +88,30 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
   }
 
   /** Builds and executes a command, showing why when it is not possible. */
-  function attempt(make: () => Command) {
+  function attempt(make: () => Command): boolean {
     try {
       setHistory(execute(history, make()));
       setStatus("");
+      return true;
     } catch (error) {
       if (!(error instanceof CadError)) throw error;
       setStatus(errorText(error.code));
+      return false;
     }
   }
 
   const run = (command: Command) => attempt(() => command);
 
   const context = (): ToolContext =>
-    ({ layerId: layer.id, selection, newId, text: params.text, textHeightMm: parameterMm(params.textHeight) ?? undefined });
+    ({ layerId: layer.id, selection, newId, text: params.text, textHeightMm: parameterMm(params.textHeight) ?? undefined,
+      axisLabel: params.axisLabel, axisLabels: model.axes.map((a) => a.label) });
 
   function apply(result: ToolResult) {
     setPoints(result.points);
-    if (result.command) run(result.command);
+    // a typed axis name is used once; the next axis is named automatically again
+    if (result.command && run(result.command) && result.command.type === "addAxis") {
+      setParams((p) => ({ ...p, axisLabel: "" }));
+    }
   }
 
   function snapped(world: Point): Snap {
@@ -128,7 +134,7 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
       if (!(parameterMm(params.textHeight) ?? 0)) return "ارتفاع حروف نامعتبر است.";
     }
     if (SELECTION_TOOLS.includes(tool)) return selection.length ? null : errorText("nothing_selected");
-    return !layer.visible && tool !== "site" ? "لایه فعال پنهان است." : null;
+    return !layer.visible && tool !== "site" && tool !== "axis" ? "لایه فعال پنهان است." : null;
   }
 
   /** A click or Enter at `point`, constrained by whatever is typed in the box next to the cursor. */
@@ -229,7 +235,7 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
       key: f, label: FIELD_LABELS[f], value: values[f] ?? "",
       placeholder: live[f] === undefined ? "" : live[f]!.toFixed(f === "angle" || f === "sweep" ? 1 : 3),
     })),
-    ...parameters.map((p) => ({ key: p, label: FIELD_LABELS[p], value: params[p], placeholder: "", text: p === "text" })),
+    ...parameters.map((p) => ({ key: p, label: FIELD_LABELS[p], value: params[p], placeholder: "", text: p === "text" || p === "axisLabel" })),
   ];
   const changeField = (key: string, value: string) => {
     if (parameters.includes(key as Param)) setParams((p) => ({ ...p, [key]: value }));
@@ -384,6 +390,7 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
       </header>
       <div className="workspace">
         <aside className="left">
+          <Axes model={model} run={run} />
           <Layers model={model} active={layer.id} hasSelection={selection.length > 0}
             onActive={setActiveLayer} run={run} newId={newId} />
         </aside>

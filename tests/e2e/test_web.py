@@ -189,6 +189,7 @@ def draw_and_save(page, screenshot: str) -> None:
     count(12)
     dxf_round_trip(page, tempfile.mkdtemp())
     text_and_dimension(page)
+    axes_grid(page)
     button(page, "بستن پروژه").click()
 
 
@@ -261,6 +262,52 @@ def text_and_dimension(page) -> None:
     expect(page.locator('[data-testid="canvas"] text', has_text="اتاق نشیمن")).to_have_count(0)
     expect(page.locator('[data-testid="canvas"] text', has_text="آشپزخانه")).to_have_count(1)
     expect(page.locator('[data-testid="canvas"] text', has_text="4.000")).to_have_count(1)
+
+
+def axes_grid(page) -> None:
+    """Axes: automatic names by direction, a typed name, refused renames, undo, save, DXF and reload."""
+    count = lambda n: expect(page.get_by_text(f"اجزا: {n} —")).to_be_visible()  # noqa: E731
+    names = lambda: page.get_by_test_id("axis-label")  # noqa: E731
+    box = page.get_by_test_id("canvas").bounding_box()
+    button(page, "محور").click()
+    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    for a, b in (("0,0", "12,0"), ("0,0", "0,10"), ("6,0", "6,10")):  # horizontal: letter, vertical: number
+        type_points(page, a, b)
+    expect(page.get_by_test_id("axis")).to_have_count(3)
+    assert [names().nth(i).input_value() for i in range(3)] == ["A", "1", "2"]
+    count(14)  # axes are not drawings
+    # a typed name is used once
+    page.get_by_test_id("dynamic").get_by_label("نام محور").fill("X")
+    type_points(page, "12,0", "12,10")
+    assert [names().nth(i).input_value() for i in range(4)] == ["A", "1", "2", "X"]
+    type_points(page, "9,0", "9,10")
+    assert names().nth(4).input_value() == "3"
+    button(page, "انتخاب").click()
+    # renames: a duplicate (also with other case) is refused and the old name stays
+    names().nth(2).fill("a")
+    names().nth(2).press("Enter")
+    expect(page.get_by_text("نام محور تکراری است.")).to_be_visible()
+    expect(names().nth(2)).to_have_value("2")
+    names().nth(2).fill("B2")
+    names().nth(2).press("Enter")
+    expect(names().nth(2)).to_have_value("B2")
+    # delete one and bring it back with undo
+    page.get_by_role("button", name="حذف محور X").click()
+    expect(page.get_by_test_id("axis")).to_have_count(4)
+    button(page, "واگرد").click()
+    expect(page.get_by_test_id("axis")).to_have_count(5)
+    button(page, "ذخیره").click()
+    expect(page.get_by_test_id("save-state")).to_contain_text("بدون تغییر")
+    with page.expect_download() as info:
+        button(page, "خروجی DXF").click()
+    path = f"{tempfile.mkdtemp()}/axes.dxf"
+    info.value.save_as(path)
+    assert "SE-AXES" in open(path, encoding="utf-8").read()
+    page.reload()
+    open_editor(page)
+    expect(page.get_by_test_id("axis")).to_have_count(5)
+    assert [names().nth(i).input_value() for i in range(5)] == ["A", "1", "B2", "X", "3"]
+    count(14)
 
 
 def dxf_round_trip(page, tmp_dir: str) -> None:

@@ -244,6 +244,12 @@ class Takeoff(TempCase):
         self.assertEqual(rows["wall_volume_m3"]["sources"], ["w1", "w2"])
         self.assertIsNone(rows["wall_volume_m3"]["amount"])
 
+    def test_current_model_version_with_axes_is_accepted(self):
+        model = {**self.model(), "schemaVersion": 5, "axes": []}
+        self.assertEqual(takeoff.takeoff(model)["rows"], takeoff.takeoff(self.model())["rows"])
+        with self.assertRaises(takeoff.InputError):
+            takeoff.takeoff({**self.model(), "schemaVersion": 6})
+
     def test_cost_needs_sourced_rates(self):
         with self.assertRaises(takeoff.InputError):
             takeoff.takeoff(self.model(), asset("quantity-surveying", "rates.example.json"))

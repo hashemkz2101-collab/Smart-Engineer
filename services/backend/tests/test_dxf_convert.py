@@ -103,6 +103,27 @@ def test_site_and_walls_are_exported_as_closed_outlines():
     assert primitives[1]["points"] == [(0, 100), (4000, 100), (4000, -100), (0, -100)]
 
 
+def test_axes_are_exported_as_lines_with_labels_on_their_own_layer():
+    data = empty_model()
+    data["axes"] = [{"id": "a", "label": "A", "start": p(0, 0), "end": p(10000, 0)},
+                    {"id": "b", "label": "1", "start": p(0, -500), "end": p(0, 9500)}]
+    layers, primitives = convert.model_to_primitives(BuildingModel.model_validate(data))
+    assert layers[1]["name"] == "SE-AXES" and len(layers) == 2
+    assert [(x["type"], x["layer"]) for x in primitives] == [("line", "SE-AXES"), ("text", "SE-AXES")] * 2
+    assert primitives[0]["points"] == [(0, 0), (10000, 0)]
+    assert primitives[1]["text"] == "A" and primitives[1]["center"] is True
+    assert primitives[1]["position"] == (-400, 0)  # beyond the start, along the axis
+    assert primitives[3]["position"] == (0, -900)
+
+
+def test_a_user_layer_cannot_take_the_axes_layer_name():
+    data = empty_model()
+    data["layers"][0]["name"] = "se-axes"
+    data["axes"] = [{"id": "a", "label": "A", "start": p(0, 0), "end": p(1, 0)}]
+    layers, _ = convert.model_to_primitives(BuildingModel.model_validate(data))
+    assert [x["name"] for x in layers] == ["se-axes_2", "SE-AXES"]
+
+
 @pytest.mark.parametrize("unit,expected", [("mm", 2), ("cm", 20), ("m", 2000), ("in", 51),
                                            ("ft", 610)])
 def test_units_scale_coordinates(unit, expected):

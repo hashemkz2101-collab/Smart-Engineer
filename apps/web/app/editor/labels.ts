@@ -4,7 +4,7 @@ export const TOOL_GROUPS: [string, [ToolName, string][]][] = [
   ["ابزارها", [
     ["select", "انتخاب"], ["pan", "جابه‌جایی نما"], ["line", "خط"], ["polyline", "چندخطی"],
     ["rectangle", "مستطیل"], ["circle", "دایره"], ["arc", "کمان سه‌نقطه"], ["arcCenter", "کمان از مرکز"],
-    ["curve", "منحنی"], ["site", "زمین"], ["text", "متن"], ["dimension", "اندازه‌گذاری"],
+    ["curve", "منحنی"], ["site", "زمین"], ["text", "متن"], ["dimension", "اندازه‌گذاری"], ["axis", "محور"],
   ]],
   ["اصلاح", [
     ["move", "انتقال"], ["copy", "کپی"], ["rotate", "چرخش"], ["scale", "مقیاس"], ["offset", "آفست"],
@@ -24,6 +24,7 @@ export const HINTS: Record<ToolName, string> = {
   curve: "نقاط منحنی را بدهید. Enter برای پایان، کلیک روی نقطه اول برای بستن.",
   site: "رأس‌های زمین را به ترتیب بدهید و Enter بزنید.",
   text: "متن و ارتفاع حروف را در کادر بنویسید، سپس نقطه گوشه پایین-چپ متن را مشخص کنید.",
+  axis: "ابتدا و انتهای محور را بدهید (طول و زاویه هم قابل تایپ است). نام را می‌توانید بنویسید؛ در غیر این صورت خودکار می‌شود: محور افقی حرف و عمودی عدد.",
   dimension: "نقطه شروع و پایان را بدهید، سپس نقطه‌ای که خط اندازه از آن می‌گذرد (یا فاصله؛ منفی یعنی سمت راست).",
   move: "اجزا را انتخاب کنید؛ نقطه مبنا و مقصد را مشخص کنید.",
   copy: "اجزا را انتخاب کنید؛ نقطه مبنا و مقصد را مشخص کنید.",
@@ -39,18 +40,18 @@ export const HINTS: Record<ToolName, string> = {
 export const FIELD_LABELS: Record<Field | Param, string> = {
   x: "X", y: "Y", length: "طول", angle: "زاویه", width: "عرض", height: "ارتفاع", radius: "شعاع",
   diameter: "قطر", sweep: "زاویه کمان", factor: "ضریب",
-  offset: "فاصله خط اندازه", text: "متن", textHeight: "ارتفاع حروف",
+  offset: "فاصله خط اندازه", axisLabel: "نام محور", text: "متن", textHeight: "ارتفاع حروف",
   distance: "فاصله", filletRadius: "شعاع گوشه", chamferFirst: "فاصله اول", chamferSecond: "فاصله دوم",
 };
 
 /** Values of the object tools; they stay until the user changes them. */
-export type Param = "distance" | "filletRadius" | "chamferFirst" | "chamferSecond" | "text" | "textHeight";
+export type Param = "distance" | "filletRadius" | "chamferFirst" | "chamferSecond" | "text" | "textHeight" | "axisLabel";
 export const TOOL_PARAMS: Partial<Record<ToolName, Param[]>> = {
-  text: ["text", "textHeight"], offset: ["distance"], fillet: ["filletRadius"], chamfer: ["chamferFirst", "chamferSecond"],
+  text: ["text", "textHeight"], axis: ["axisLabel"], offset: ["distance"], fillet: ["filletRadius"], chamfer: ["chamferFirst", "chamferSecond"],
 };
 
 export const SNAP_LABELS: Record<SnapKind, string> = {
-  endpoint: "سر خط", midpoint: "وسط", center: "مرکز", quadrant: "ربع دایره", grid: "شبکه", free: "",
+  intersection: "تقاطع", endpoint: "سر خط", midpoint: "وسط", center: "مرکز", quadrant: "ربع دایره", grid: "شبکه", free: "",
 };
 
 export const DRAWING_LABELS = { line: "خط", polyline: "چندخطی", circle: "دایره", arc: "کمان", curve: "منحنی", text: "متن", dimension: "اندازه‌گذاری" } as const;
@@ -68,6 +69,10 @@ const ERRORS: Record<string, string> = {
   site_duplicate_point: "رأس تکراری در مرز زمین وجود دارد.",
   site_invalid_coordinate: "مختصات زمین خارج از محدوده است.",
   too_many_drawings: "تعداد اجزا از حد مجاز بیشتر است.",
+  unknown_axis: "محور مورد نظر دیگر وجود ندارد.",
+  invalid_axis: "محور نامعتبر است (نام خالی یا بیش از ۲۰ نویسه، یا طول صفر).",
+  too_many_axes: "تعداد محورها از حد مجاز بیشتر است.",
+  duplicate_axis_label: "نام محور تکراری است.",
   unknown_drawing: "جزء مورد نظر دیگر وجود ندارد.",
   unsupported_object: "این ابزار روی این نوع جزء کار نمی‌کند.",
   no_intersection: "مرز متقاطعی پیدا نشد.",

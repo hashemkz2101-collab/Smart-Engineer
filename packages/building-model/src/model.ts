@@ -1,6 +1,8 @@
 import { GeometryError, MAX_COORD_MM, isValidPoint, validatePolygon, type Point } from "./geometry.js";
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
+export const MAX_AXES = 500;
+export const MAX_AXIS_LABEL = 20;
 export const MAX_TEXT_LENGTH = 500;
 export const MAX_LAYERS = 200;
 export const MAX_DRAWINGS = 20_000;
@@ -52,6 +54,9 @@ export interface DimensionDrawing extends DrawingBase { type: "dimension"; start
 export type Drawing = LineDrawing | PolylineDrawing | CircleDrawing | ArcDrawing | CurveDrawing
   | TextDrawing | DimensionDrawing;
 
+/** A structural grid line, drawn from start to end and named by its label ("A", "1", ...). Labels are unique. */
+export interface Axis { id: string; label: string; start: Point; end: Point }
+
 export interface BuildingModel {
   schemaVersion: typeof SCHEMA_VERSION;
   units: "mm";
@@ -60,13 +65,14 @@ export interface BuildingModel {
   elements: Wall[];
   layers: Layer[];
   drawings: Drawing[];
+  axes: Axis[];
 }
 
 /** Missing data stays null; it is never guessed. */
 export function emptyModel(): BuildingModel {
   return { schemaVersion: SCHEMA_VERSION, units: "mm",
     site: { boundary: null, northAngleDeg: null }, levels: [], elements: [],
-    layers: [defaultLayer()], drawings: [] };
+    layers: [defaultLayer()], drawings: [], axes: [] };
 }
 
 export function defaultLayer(): Layer {
@@ -77,13 +83,13 @@ export function defaultLayer(): Layer {
 export function upgradeModel(raw: unknown): BuildingModel {
   const version = (raw as { schemaVersion?: unknown } | null)?.schemaVersion;
   if (version === SCHEMA_VERSION) return raw as BuildingModel;
-  if (version === 2 || version === 3) {
-    // versions 3 and 4 only added drawing types
-    return { ...(raw as object), schemaVersion: SCHEMA_VERSION } as unknown as BuildingModel;
+  if (version === 2 || version === 3 || version === 4) {
+    // versions 3 and 4 only added drawing types; version 5 added the axes
+    return { ...(raw as object), schemaVersion: SCHEMA_VERSION, axes: [] } as unknown as BuildingModel;
   }
   if (version === 1) {
     return { ...(raw as object), schemaVersion: SCHEMA_VERSION,
-      layers: [defaultLayer()], drawings: [] } as unknown as BuildingModel;
+      layers: [defaultLayer()], drawings: [], axes: [] } as unknown as BuildingModel;
   }
   throw new Error("unsupported_schema_version");
 }
@@ -99,7 +105,8 @@ export function checkModel(m: BuildingModel): string[] {
   if (m.layers.length === 0) errors.push("no_layers");
   if (m.layers.length > MAX_LAYERS) errors.push("too_many_layers");
   if (m.drawings.length > MAX_DRAWINGS) errors.push("too_many_drawings");
-  const ids = [m.levels, m.elements, m.layers, m.drawings].flatMap((list) => list.map((i) => i.id));
+  if (m.axes.length > MAX_AXES) errors.push("too_many_axes");
+  const ids = [m.levels, m.elements, m.layers, m.drawings, m.axes].flatMap((list) => list.map((i) => i.id));
   if (new Set(ids).size !== ids.length) errors.push("duplicate_id");
   if (m.site.boundary !== null) {
     try { validatePolygon(m.site.boundary); }
@@ -116,7 +123,19 @@ export function checkModel(m: BuildingModel): string[] {
   for (const code of DRAWING_ERRORS) {
     if (m.drawings.some((d) => drawingError(d) === code)) errors.push(code);
   }
+  if (m.axes.some((a) => !isValidAxis(a))) errors.push("invalid_axis");
+  const labels = m.axes.map((a) => axisKey(a.label));
+  if (new Set(labels).size !== labels.length) errors.push("duplicate_axis_label");
   return errors;
+}
+
+/** Labels are compared without case and surrounding spaces. */
+export const axisKey = (label: string) => label.trim().toLowerCase();
+
+export function isValidAxis(a: Axis): boolean {
+  const same = a.start.x === a.end.x && a.start.y === a.end.y;
+  return a.label.trim() !== "" && a.label.length <= MAX_AXIS_LABEL && !a.label.includes("\u0000") &&
+    isValidPoint(a.start) && isValidPoint(a.end) && !same;
 }
 
 const DRAWING_ERRORS = ["invalid_drawing_coordinate", "degenerate_drawing"] as const;

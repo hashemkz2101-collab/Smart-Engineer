@@ -29,6 +29,9 @@ li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0
 .grid { stroke: #20272e; } .grid.major { stroke: #2d363f; } .axis { stroke: #4a5662; }
 .site { fill: rgba(80, 170, 110, 0.08); stroke: #5fbf83; stroke-width: 2; stroke-dasharray: 8 4; }
 .preview { fill: none; stroke: #4cc2ff; stroke-dasharray: 5 4; }
+.structural line { stroke: #e6aa3c; stroke-width: 1; stroke-dasharray: 14 3 2 3; }
+.structural circle { fill: #14181d; stroke: #e6aa3c; stroke-width: 1.2; }
+.editor svg .structural text { fill: #e6aa3c; font-size: 11px; }
 .marker { fill: none; stroke: #ffd24c; stroke-width: 1.5; }
 .editor .dynamic { position: absolute; z-index: 1; width: 11rem; box-sizing: border-box; direction: rtl;
   padding: 0.25rem 0.4rem; background: #1b2026ee; border: 1px solid #4cc2ff; border-radius: 6px; }
@@ -41,7 +44,7 @@ li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0
 .editor label { margin: 0; }
 .editor footer label { display: inline-flex; align-items: center; }
 .editor footer form input { width: 11rem; padding: 0.2rem 0.4rem; }
-.editor .layers li { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 0.35rem; }
+.editor .axes li, .editor .layers li { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 0.35rem; }
 .editor .layers input[type="color"] { width: 2rem; height: 1.6rem; padding: 0; }
 .editor .layers input.name { width: 8rem; padding: 0.15rem 0.35rem; }
 .editor .layers label { display: inline-flex; align-items: center; }

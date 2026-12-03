@@ -51,6 +51,36 @@ function Measures({ ring }: { ring: Point[] }) {
   }
 }
 
+/** Structural grid: axes are drawn with the "محور" tool; here they are renamed and deleted. */
+export function Axes({ model, run }: { model: BuildingModel; run: (c: Command) => boolean }) {
+  return (
+    <>
+      <h2>محورها</h2>
+      {model.axes.length === 0 ? <p className="note">محوری ثبت نشده است.</p> : (
+        <ul className="axes">
+          {model.axes.map((a) => (
+            <li key={a.id}>
+              <input aria-label={`نام محور ${a.label}`} data-testid="axis-label" key={a.label} defaultValue={a.label}
+                maxLength={20} dir="auto"
+                onBlur={(e) => {
+                  const typed = e.target.value;
+                  e.target.value = a.label; // a refused name leaves the old one in place
+                  if (typed !== a.label) run({ type: "updateAxis", id: a.id, label: typed });
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.currentTarget.blur();
+                  else if (e.key === "Escape") { e.currentTarget.value = a.label; e.currentTarget.blur(); }
+                }} />
+              <span dir="ltr">{metres(Math.hypot(a.end.x - a.start.x, a.end.y - a.start.y))} m</span>
+              <button aria-label={`حذف محور ${a.label}`} onClick={() => run({ type: "removeAxis", id: a.id })}>حذف</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
 export function Layers({ model, active, hasSelection, onActive, run, newId }: {
   model: BuildingModel; active: string; hasSelection: boolean;
   onActive: (id: string) => void; run: (c: Command) => void;

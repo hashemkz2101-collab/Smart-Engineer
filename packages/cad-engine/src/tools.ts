@@ -1,22 +1,25 @@
 import { MAX_TEXT_LENGTH, type Drawing, type Point } from "@smart-engineer/building-model";
+import { nextAxisLabel } from "./axes.js";
 import type { Command } from "./commands.js";
 import { angleOf, circumcircle, distance, roundPoint, samePoint, sweepDeg } from "./primitives.js";
 
 export type ToolName =
   | "select" | "pan" | "line" | "polyline" | "rectangle" | "circle" | "arc" | "arcCenter" | "curve" | "site"
-  | "text" | "dimension"
+  | "text" | "dimension" | "axis"
   | "move" | "copy" | "rotate" | "scale"
   | "offset" | "trim" | "extend" | "fillet" | "chamfer";
 
 /** Tools that pick points; the others pick objects. */
 export const POINT_TOOLS: ToolName[] =
-  ["line", "polyline", "rectangle", "circle", "arc", "arcCenter", "curve", "site", "text", "dimension", "move", "copy", "rotate", "scale"];
+  ["line", "polyline", "rectangle", "circle", "arc", "arcCenter", "curve", "site", "text", "dimension", "axis", "move", "copy", "rotate", "scale"];
 export const SELECTION_TOOLS: ToolName[] = ["move", "copy", "rotate", "scale"];
 export const MULTI_POINT_TOOLS: ToolName[] = ["polyline", "curve", "site"];
 
 /** `text` and `textHeightMm` are what the text tool places; they come from the tool's own fields. */
 export interface ToolContext {
   layerId: string; selection: string[]; newId: () => string; text?: string; textHeightMm?: number;
+  /** the axis tool: a typed label (empty: the next free one) and the labels already in use */
+  axisLabel?: string; axisLabels?: string[];
 }
 export interface ToolResult { points: Point[]; command: Command | null }
 
@@ -40,6 +43,12 @@ export function toolClick(tool: ToolName, points: Point[], p: Point, ctx: ToolCo
     if (text.trim() === "" || text.length > MAX_TEXT_LENGTH || !(heightMm > 0)) return idle;
     return { points: [], command: { type: "add", drawings: [
       { ...drawingBase(ctx), type: "text", position: p, text, heightMm, rotationDeg: 0 }] } };
+  }
+  if (tool === "axis") { // start and end; a vertical-ish axis gets a number, a horizontal-ish one a letter
+    if (!first) return next;
+    const vertical = Math.abs(p.y - first.y) >= Math.abs(p.x - first.x);
+    const label = (ctx.axisLabel ?? "").trim() || nextAxisLabel(ctx.axisLabels ?? [], vertical ? "number" : "letter");
+    return { points: [], command: { type: "addAxis", axis: { id: ctx.newId(), label, start: first, end: p } } };
   }
   if (MULTI_POINT_TOOLS.includes(tool)) {
     // clicking the first point again closes the shape

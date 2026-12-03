@@ -1,8 +1,10 @@
 import type { BuildingModel, Point } from "@smart-engineer/building-model";
 import { isVisible, ringSegments } from "./geometry.js";
-import { distance, polar, primitives, roundPoint, sweepDeg } from "./primitives.js";
+import { distance, intersect, polar, primitives, roundPoint, sweepDeg } from "./primitives.js";
 
-export type SnapKind = "endpoint" | "midpoint" | "center" | "quadrant" | "grid" | "free";
+const MAX_INTERSECTING_AXES = 60;
+
+export type SnapKind = "intersection" | "endpoint" | "midpoint" | "center" | "quadrant" | "grid" | "free";
 export interface Snap { point: Point; kind: SnapKind }
 export interface SnapOptions {
   toleranceMm: number;
@@ -12,7 +14,7 @@ export interface SnapOptions {
   extra?: Point[];
 }
 
-const PRIORITY: SnapKind[] = ["endpoint", "center", "midpoint", "quadrant"];
+const PRIORITY: SnapKind[] = ["intersection", "endpoint", "center", "midpoint", "quadrant"];
 
 function candidates(m: BuildingModel, extra: Point[]): Snap[] {
   const out: Snap[] = extra.map((point) => ({ point, kind: "endpoint" }));
@@ -23,6 +25,14 @@ function candidates(m: BuildingModel, extra: Point[]): Snap[] {
     }
   };
   if (m.site.boundary) addSegments(ringSegments(m.site.boundary));
+  addSegments(m.axes.map((a): [Point, Point] => [a.start, a.end]));
+  // where two axes cross; capped so a huge grid cannot slow the cursor down
+  const grid = m.axes.slice(0, MAX_INTERSECTING_AXES);
+  grid.forEach((a, i) => grid.slice(i + 1).forEach((b) => {
+    for (const point of intersect({ kind: "segment", a: a.start, b: a.end }, { kind: "segment", a: b.start, b: b.end }, 0)) {
+      out.push({ point: roundPoint(point), kind: "intersection" });
+    }
+  }));
   for (const d of m.drawings) {
     if (!isVisible(m, d)) continue;
     if (d.type === "line" || d.type === "polyline") {

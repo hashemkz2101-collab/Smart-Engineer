@@ -133,6 +133,17 @@ export function Canvas(props: Props) {
       onDoubleClick={(e) => props.onOpen(toWorld(view, screenOf(e)))}
       onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
       {grid}
+      {model.axes.map((a) => {
+        const p = s(a.start), q = s(a.end), len = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+        const bubble = { x: p.x - ((q.x - p.x) / len) * 15, y: p.y - ((q.y - p.y) / len) * 15 }; // beyond the start
+        return (
+          <g key={a.id} className="structural" data-testid="axis">
+            <line x1={p.x} y1={p.y} x2={q.x} y2={q.y} />
+            <circle cx={bubble.x} cy={bubble.y} r={11} />
+            <text x={bubble.x} y={bubble.y} textAnchor="middle" dominantBaseline="central">{a.label}</text>
+          </g>
+        );
+      })}
       {model.site.boundary && <polygon className="site" points={list(model.site.boundary)} />}
       {model.drawings.filter((d) => isVisible(model, d)).map((d) => shape(d, {
         fill: "none",
