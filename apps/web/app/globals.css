@@ -68,3 +68,8 @@ li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0
 .modal [role="alert"] { color: #ff8a8a; }
 .editor .modal button { background: #e6aa3c; color: #14181d; padding: 0.25rem 1rem; }
 .editor .modal button:last-child { background: #2a323a; color: #e6e9ec; }
+
+.grip { fill: #14181d; stroke: #4cc2ff; stroke-width: 1.5; cursor: move; }
+.grip:hover { fill: #4cc2ff; }
+.selbox { fill: #4cc2ff22; stroke: #4cc2ff; stroke-width: 1; pointer-events: none; }
+.selbox.crossing { fill: #6fe08a22; stroke: #6fe08a; stroke-dasharray: 5 4; }

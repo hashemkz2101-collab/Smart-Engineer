@@ -4,22 +4,31 @@ import {
 } from "@smart-engineer/building-model";
 import { transformDrawing, type Transform } from "./geometry.js";
 import { normaliseDeg } from "./primitives.js";
+import { moveGrip } from "./select.js";
 
 /** What can be changed after drawing: each field applies to the types noted. */
 export interface DrawingEdit {
   text?: string; heightMm?: number; rotationDeg?: number; // text
   offsetMm?: number; // dimension
   radiusMm?: number; // circle and arc
+  point?: { index: number; to: Point }; // one grip moved: see gripsOf
 }
 const EDITABLE: Record<string, (keyof DrawingEdit)[]> = {
-  text: ["text", "heightMm", "rotationDeg"], dimension: ["offsetMm"], circle: ["radiusMm"], arc: ["radiusMm"],
+  text: ["text", "heightMm", "rotationDeg", "point"], dimension: ["offsetMm", "point"],
+  circle: ["radiusMm"], arc: ["radiusMm"], line: ["point"], polyline: ["point"], curve: ["point"],
 };
 
 /** A copy of the drawing with the edit applied; refuses fields the type does not have. */
 export function editDrawing(d: Drawing, edit: DrawingEdit): Drawing {
   const keys = Object.keys(edit) as (keyof DrawingEdit)[];
   if (keys.length === 0 || keys.some((k) => !(EDITABLE[d.type] ?? []).includes(k))) throw new CadError("unsupported_object");
-  const next = { ...d, ...edit } as Drawing;
+  const { point, ...fields } = edit;
+  let next = { ...d, ...fields } as Drawing;
+  if (point) {
+    const moved = moveGrip(next, point.index, point.to);
+    if (!moved) throw new CadError("unsupported_object");
+    next = moved;
+  }
   if (next.type === "text") next.rotationDeg = normaliseDeg(next.rotationDeg);
   return next;
 }

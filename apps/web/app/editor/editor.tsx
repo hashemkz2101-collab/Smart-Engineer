@@ -6,7 +6,7 @@ import { ApiError, type ProjectDetail } from "@smart-engineer/api-client";
 import {
   CadError, MULTI_POINT_TOOLS, POINT_TOOLS, SELECTION_TOOLS, applyCommand, applyInput, boundsOf, corner,
   createHistory, execute, extend, fieldsFor, finish, fit, gridStep, isVisible, liveValues, offset,
-  ortho, parseCoordinate, parseLength, pick, redo, replaceModel, snap, toScreen, toolClick, trim, undo, zoomAt,
+  gripsOf, moveGrip, ortho, parseCoordinate, parseLength, pick, redo, replaceModel, selectInBox, snap, toScreen, toolClick, trim, undo, zoomAt,
   type Command, type Field, type History, type Snap, type ToolContext, type ToolName, type ToolResult,
   type Transform, type Values, type View,
 } from "@smart-engineer/cad-engine";
@@ -52,6 +52,7 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
   const model = history.present;
   const dirty = model !== saved;
   const layer = model.layers.find((l) => l.id === activeLayer) ?? model.layers[0]!;
+  const [gripDrag, setGripDrag] = useState<{ id: string; index: number } | null>(null);
   const selection = picked.filter((id) => model.drawings.some((d) => d.id === id && isVisible(model, d)));
 
   const fitAll = useCallback((width: number, height: number) => {
@@ -249,8 +250,34 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
     if (cursor) addInput(cursor.point, values);
   }
 
+  // the selected drawing's draggable points (one drawing, select tool, not locked)
+  const gripTarget = tool === "select" && selection.length === 1
+    ? model.drawings.find((d) => d.id === selection[0]) ?? null : null;
+  const grips = gripTarget && !gripTarget.locked ? gripsOf(gripTarget) : [];
+
+  function onGripEnd(world: Point) {
+    const drag = gripDrag;
+    setGripDrag(null);
+    const target = drag && model.drawings.find((d) => d.id === drag.id);
+    if (!drag || !target) return;
+    const to = snapped(world).point;
+    const from = gripsOf(target)[drag.index];
+    if (!from || (from.x === to.x && from.y === to.y)) return; // a click on the grip moves nothing
+    run({ type: "edit", id: drag.id, edit: { point: { index: drag.index, to } } });
+  }
+
+  function onBox(from: Point, to: Point, additive: boolean) {
+    const ids = selectInBox(model, from, to);
+    setPicked(additive ? [...new Set([...selection, ...ids])] : ids);
+  }
+
   function preview() {
     const none = { drawings: [], guide: [] as Point[], ring: null as Point[] | null };
+    if (gripDrag && cursor) {
+      const target = model.drawings.find((d) => d.id === gripDrag.id);
+      const moved = target && moveGrip(target, gripDrag.index, cursor.point);
+      return { ...none, drawings: moved ? [{ ...moved, id: "grip-preview" }] : [] };
+    }
     if (first) return { ...none, drawings: model.drawings.filter((d) => d.id === first.id) };
     if (!cursor || !points.length || blocked()) return none;
     let count = 0;
@@ -341,7 +368,7 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
       }
       if (command && e.code === "KeyZ") { e.preventDefault(); setHistory(e.shiftKey ? redo : undo); }
       else if (command && e.code === "KeyY") { e.preventDefault(); setHistory(redo); }
-      else if (e.key === "Escape") { if (points.length || first) reset(); else { setPicked([]); setTool("select"); } }
+      else if (e.key === "Escape") { setGripDrag(null); if (points.length || first) reset(); else { setPicked([]); setTool("select"); } }
       else if (e.key === "Enter" && !(e.target as HTMLElement).closest("button")) apply(finish(tool, points, context()));
       else if (e.key === "Delete" && selection.length) remove();
     };
@@ -397,7 +424,8 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
         <div className="canvas-area" ref={area}>
           <Canvas model={model} view={view} size={size} tool={tool} preview={preview()} cursor={cursor}
             selection={new Set(selection)} showGrid={options.grid} onView={setView}
-            onMove={onMove} onPick={onPick} onOpen={onOpen} />
+            onMove={onMove} onPick={onPick} onOpen={onOpen} onBox={onBox} grips={grips}
+            gripActive={gripDrag !== null} onGripStart={(index) => gripTarget && setGripDrag({ id: gripTarget.id, index })} onGripEnd={onGripEnd} />
           {pointer && boxFields.length > 0 && (
             <DynamicBox ref={box} fields={boxFields} at={anchor ?? toScreen(view, pointer)} area={size}
               onChange={changeField} onEnter={enterBox}

@@ -190,6 +190,7 @@ def draw_and_save(page, screenshot: str) -> None:
     dxf_round_trip(page, tempfile.mkdtemp())
     text_and_dimension(page)
     axes_grid(page)
+    window_and_grips(page)
     button(page, "بستن پروژه").click()
 
 
@@ -262,6 +263,51 @@ def text_and_dimension(page) -> None:
     expect(page.locator('[data-testid="canvas"] text', has_text="اتاق نشیمن")).to_have_count(0)
     expect(page.locator('[data-testid="canvas"] text', has_text="آشپزخانه")).to_have_count(1)
     expect(page.locator('[data-testid="canvas"] text', has_text="4.000")).to_have_count(1)
+
+
+def window_and_grips(page) -> None:
+    """Box selection (window and crossing), then a grip dragged to a new place, undone, and saved."""
+    page.get_by_label("چسبیدن به اجزا").uncheck()
+    page.get_by_label("شبکه", exact=True).uncheck()
+    button(page, "خط").click()
+    type_points(page, "40,40", "@2,0")
+    button(page, "انتخاب").click()
+    button(page, "نمایش کل").click()
+    at = screen_mapping(page)
+    grips = page.get_by_test_id("grip")
+
+    def drag(a, b):
+        page.mouse.move(*at(*a))
+        page.mouse.down()
+        page.mouse.move(*at(*b), steps=6)
+        expect(page.get_by_test_id("select-box")).to_have_count(1)
+        page.mouse.up()
+        expect(page.get_by_test_id("select-box")).to_have_count(0)
+
+    drag((39, 41), (43, 39))  # left to right, the whole line is inside: window
+    expect(grips).to_have_count(2)
+    expect(page.get_by_text("2.000 m", exact=True)).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(grips).to_have_count(0)
+    drag((41, 41), (43, 39))  # window over half of the line selects nothing
+    expect(grips).to_have_count(0)
+    drag((41, 41), (41.5, 39))  # right to left would be crossing; this box is narrow and crosses the line
+    expect(grips).to_have_count(0)  # ... but it was drawn left to right, so it is a window
+    drag((41.5, 41), (41, 39))
+    expect(grips).to_have_count(2)  # crossing selects the line it cuts
+    end = grips.nth(1).bounding_box()
+    page.mouse.move(end["x"] + end["width"] / 2, end["y"] + end["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(*at(41.5, 39), steps=6)
+    page.mouse.move(*at(41, 38), steps=4)
+    page.mouse.up()
+    expect(page.get_by_text("2.236 m", exact=True)).to_be_visible()  # (40,40) to (41,38)
+    button(page, "واگرد").click()
+    expect(page.get_by_text("2.000 m", exact=True)).to_be_visible()
+    button(page, "ازنو").click()
+    expect(page.get_by_text("2.236 m", exact=True)).to_be_visible()
+    button(page, "ذخیره").click()
+    expect(page.get_by_test_id("save-state")).to_contain_text("بدون تغییر")
 
 
 def axes_grid(page) -> None:
