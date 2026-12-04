@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkModel, emptyModel, type BuildingModel, type Drawing, type Point } from "@smart-engineer/building-model";
 import {
-  CadError, HISTORY_LIMIT, applyInput, fieldsFor, liveValues, dimensionLine, replaceModel, transformDrawing, trim, applyCommand, boundsOf, createHistory, execute, finish, fit, gridStep,
+  CadError, HISTORY_LIMIT, gripsOf, selectInBox, applyInput, fieldsFor, liveValues, dimensionLine, replaceModel, transformDrawing, trim, applyCommand, boundsOf, createHistory, execute, finish, fit, gridStep,
   normaliseNumberText, ortho, parseCoordinate, parseLength, pick, redo, snap, toScreen, toWorld,
   toolClick, undo, zoomAt, pan, type Command, type ToolContext, type ToolName,
 } from "../src/index.js";
@@ -314,4 +314,48 @@ test("a text is picked where it is drawn, also when rotated", () => {
   const turned = withDrawings({ ...text("t"), rotationDeg: 90 } as Drawing); // now runs upwards
   assert.equal(pick(turned, P(900, 2400), 10)?.id, "t");
   assert.equal(pick(turned, P(1400, 2100), 10), null);
+});
+
+function lineAt(id: string, a: Point, b: Point): Drawing { return { ...common, id, type: "line", start: a, end: b }; }
+
+test("window selection takes what is completely inside, crossing also what the box cuts", () => {
+  const m = withDrawings(lineAt("inside", P(1000, 1000), P(2000, 1000)), lineAt("cut", P(1500, 500), P(1500, 3000)),
+    lineAt("outside", P(5000, 5000), P(6000, 5000)),
+    { ...common, id: "ring", type: "circle", center: P(1500, 1500), radiusMm: 200 } as Drawing);
+  // left to right: window
+  assert.deepEqual(selectInBox(m, P(0, 0), P(2500, 2000)).sort(), ["inside", "ring"]);
+  // right to left over the same area: crossing adds the line that leaves the box
+  assert.deepEqual(selectInBox(m, P(2500, 2000), P(0, 0)).sort(), ["cut", "inside", "ring"]);
+  // a box that only touches the middle of a line selects it by crossing, not by window
+  assert.deepEqual(selectInBox(m, P(1400, 1900), P(1600, 2100)), []);
+  assert.deepEqual(selectInBox(m, P(1600, 2100), P(1400, 1900)), ["cut"]);
+  assert.deepEqual(selectInBox(m, P(0, 0), P(0, 2000)), []); // an empty box selects nothing
+});
+
+test("window selection skips hidden layers", () => {
+  const m = withDrawings(lineAt("a", P(1000, 1000), P(2000, 1000)));
+  const hidden = { ...m, layers: m.layers.map((l) => ({ ...l, visible: false })) };
+  assert.deepEqual(selectInBox(hidden, P(0, 0), P(3000, 3000)), []);
+});
+
+test("grips: the points that can be dragged, and moving one is one undoable edit", () => {
+  const m = withDrawings(lineAt("l", P(0, 0), P(1000, 0)), text("t"), dimension("m"));
+  assert.deepEqual(gripsOf(m.drawings[0]!), [P(0, 0), P(1000, 0)]);
+  assert.equal(gripsOf(m.drawings[1]!).length, 1);
+  assert.equal(gripsOf({ ...common, id: "c", type: "circle", center: P(0, 0), radiusMm: 5 } as Drawing).length, 0);
+  const h = execute(createHistory(m), { type: "edit", id: "l", edit: { point: { index: 1, to: P(1000.4, 700) } } });
+  assert.deepEqual((h.present.drawings[0] as Extract<Drawing, { type: "line" }>).end, P(1000, 700));
+  assert.deepEqual(undo(h).present, m);
+  const moved = execute(createHistory(m), { type: "edit", id: "t", edit: { point: { index: 0, to: P(50, 60) } } });
+  assert.deepEqual((moved.present.drawings[1] as Extract<Drawing, { type: "text" }>).position, P(50, 60));
+});
+
+test("grip edits refuse zero-length results, bad indexes, mixed fields and locked drawings", () => {
+  const m = withDrawings(lineAt("l", P(0, 0), P(1000, 0)), { ...lineAt("k", P(0, 5), P(1000, 5)), locked: true });
+  const run = (id: string, edit: object) => () => applyCommand(m, { type: "edit", id, edit } as never);
+  assert.throws(run("l", { point: { index: 1, to: P(0, 0) } }), code("degenerate_drawing"));
+  assert.throws(run("l", { point: { index: 2, to: P(5, 5) } }), code("unsupported_object"));
+  assert.throws(run("l", { point: { index: 0, to: P(1e12, 0) } }), code("invalid_drawing_coordinate"));
+  assert.throws(run("l", { radiusMm: 5 }), code("unsupported_object"));
+  assert.throws(run("k", { point: { index: 0, to: P(1, 1) } }), code("drawing_locked"));
 });

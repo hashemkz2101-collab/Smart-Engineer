@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type PointerEvent as ReactPointerEvent, type SVGAttributes } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type SVGAttributes } from "react";
 import type { BuildingModel, Drawing, Point } from "@smart-engineer/building-model";
 import { metres } from "./labels";
 import {
@@ -21,6 +21,13 @@ interface Props {
   onView: (update: (v: View) => View) => void;
   onMove: (world: Point) => void;
   onPick: (world: Point, additive: boolean) => void;
+  /** window selection finished: drag from `from` to `to` (world coordinates) */
+  onBox: (from: Point, to: Point, additive: boolean) => void;
+  /** points of the selected drawing that can be dragged, and the drag of one of them */
+  grips: Point[];
+  gripActive: boolean;
+  onGripStart: (index: number) => void;
+  onGripEnd: (world: Point) => void;
   onOpen: (world: Point) => void;
 }
 
@@ -28,6 +35,8 @@ export function Canvas(props: Props) {
   const { model, view, size, tool, preview, cursor, selection } = props;
   const svg = useRef<SVGSVGElement>(null);
   const drag = useRef<Point | null>(null);
+  const press = useRef<{ at: Point; shift: boolean } | null>(null); // select tool: click or box, decided on release
+  const [box, setBox] = useState<{ a: Point; b: Point } | null>(null);
 
   const screenOf = (e: { clientX: number; clientY: number }): Point => {
     const box = svg.current!.getBoundingClientRect();
@@ -52,13 +61,33 @@ export function Canvas(props: Props) {
       e.preventDefault();
       drag.current = screenOf(e);
       svg.current!.setPointerCapture(e.pointerId);
+    } else if (e.button === 0 && tool === "select") {
+      press.current = { at: screenOf(e), shift: e.shiftKey };
+      svg.current!.setPointerCapture(e.pointerId);
+      props.onMove(toWorld(view, press.current.at));
     } else if (e.button === 0) {
       props.onPick(toWorld(view, screenOf(e)), e.shiftKey);
     }
   }
 
+  function up(e: ReactPointerEvent) {
+    drag.current = null;
+    const at = screenOf(e);
+    if (props.gripActive) props.onGripEnd(toWorld(view, at));
+    const start = press.current;
+    press.current = null;
+    if (!start) return;
+    setBox(null);
+    if (Math.hypot(at.x - start.at.x, at.y - start.at.y) > 4) {
+      props.onBox(toWorld(view, start.at), toWorld(view, at), start.shift);
+    } else props.onPick(toWorld(view, start.at), start.shift);
+  }
+
   function move(e: ReactPointerEvent) {
     const at = screenOf(e);
+    if (press.current && Math.hypot(at.x - press.current.at.x, at.y - press.current.at.y) > 4) {
+      setBox({ a: press.current.at, b: at });
+    }
     if (drag.current) {
       const dx = at.x - drag.current.x, dy = at.y - drag.current.y;
       drag.current = at;
@@ -131,7 +160,7 @@ export function Canvas(props: Props) {
       className={tool === "pan" ? "panning" : "drawing"}
       onPointerDown={down} onPointerMove={move}
       onDoubleClick={(e) => props.onOpen(toWorld(view, screenOf(e)))}
-      onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
+      onPointerUp={up} onPointerCancel={() => { drag.current = null; press.current = null; setBox(null); }}>
       {grid}
       {model.axes.map((a) => {
         const p = s(a.start), q = s(a.end), len = Math.hypot(q.x - p.x, q.y - p.y) || 1;
@@ -153,6 +182,20 @@ export function Canvas(props: Props) {
       {preview.drawings.map((d) => shape(d, { className: "preview" }, `preview-${d.id}`))}
       {preview.ring && <polygon className="preview" points={list(preview.ring)} />}
       {preview.guide.length > 1 && <polyline className="preview" points={list(preview.guide)} />}
+      {props.grips.map((g, i) => {
+        const q = s(g);
+        return <rect key={`grip-${i}`} data-testid="grip" className="grip" x={q.x - 5} y={q.y - 5} width={10} height={10}
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            e.stopPropagation();
+            e.preventDefault();
+            svg.current!.setPointerCapture(e.pointerId);
+            props.onGripStart(i);
+          }} />;
+      })}
+      {box && <rect data-testid="select-box" className={box.b.x < box.a.x ? "selbox crossing" : "selbox"}
+        x={Math.min(box.a.x, box.b.x)} y={Math.min(box.a.y, box.b.y)}
+        width={Math.abs(box.b.x - box.a.x)} height={Math.abs(box.b.y - box.a.y)} />}
       {cursor && POINT_TOOLS.includes(tool) && (() => {
         const q = s(cursor.point);
         return cursor.kind !== "free" &&
