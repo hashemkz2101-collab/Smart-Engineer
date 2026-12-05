@@ -299,3 +299,44 @@ def test_dxf_endpoints_refuse_bad_requests(client, monkeypatch):
     assert refusal(b"garbage", "?units=mm") == (422, {"code": "invalid_dxf"})
     monkeypatch.setattr("app.modules.dxf_exchange.api.MAX_DXF_BYTES", 10)
     assert refusal(b"x" * 11) == (413, "file_too_large")
+
+
+def test_draft_autosave_lifecycle(client):
+    headers = auth(client)
+    other = auth(client, "b@example.com")
+    pid = client.post("/api/v1/projects", headers=headers, json={"name": "x"}).json()["id"]
+    url = f"/api/v1/projects/{pid}/draft"
+    versions = f"/api/v1/projects/{pid}/versions"
+    assert client.get(url, headers=headers).status_code == 404
+    drawn = model_with_site()
+    saved = client.put(url, headers=headers, json={"base_version": 1, "model": drawn})
+    assert saved.status_code == 200 and saved.json()["base_version"] == 1
+    drawn["drawings"][0]["radiusMm"] = 700  # a second autosave replaces the first
+    assert client.put(url, headers=headers, json={"base_version": 1, "model": drawn}).status_code == 200
+    got = client.get(url, headers=headers).json()
+    assert got["model"]["drawings"][0]["radiusMm"] == 700
+    # a draft is not a version
+    assert client.get(f"/api/v1/projects/{pid}", headers=headers).json()["current_version"] == 1
+    assert [v["number"] for v in client.get(versions, headers=headers).json()] == [1]
+    # refused: invalid model, a draft on an old version, someone else's project, a deleted project
+    broken = model_with_site()
+    broken["drawings"][0]["radiusMm"] = 0
+    assert client.put(url, headers=headers, json={"base_version": 1, "model": broken}).status_code == 422
+    stale = client.put(url, headers=headers, json={"base_version": 5, "model": drawn})
+    assert stale.status_code == 409 and stale.json()["detail"]["code"] == "version_conflict"
+    for response in (client.get(url, headers=other), client.delete(url, headers=other),
+                     client.put(url, headers=other, json={"base_version": 1, "model": drawn})):
+        assert response.status_code == 404
+    assert client.get(url, headers=headers).status_code == 200  # untouched by the other user
+    # saving a version removes the draft
+    assert client.post(versions, headers=headers, json={"base_version": 1, "model": drawn}).status_code == 201
+    assert client.get(url, headers=headers).status_code == 404
+    # delete is idempotent
+    client.put(url, headers=headers, json={"base_version": 2, "model": drawn})
+    assert client.delete(url, headers=headers).status_code == 204
+    assert client.delete(url, headers=headers).status_code == 204
+    assert client.get(url, headers=headers).status_code == 404
+    client.put(url, headers=headers, json={"base_version": 2, "model": drawn})
+    client.delete(f"/api/v1/projects/{pid}", headers=headers)
+    assert client.get(url, headers=headers).status_code == 404
+    assert client.put(url, headers=headers, json={"base_version": 2, "model": drawn}).status_code == 404
