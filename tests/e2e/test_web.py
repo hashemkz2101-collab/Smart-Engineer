@@ -403,6 +403,8 @@ def levels(page) -> None:
     expect(names).to_have_count(2)
     expect(names.nth(1)).to_have_value("اول")
     expect(elevations.nth(1)).to_have_value("3.200")
+    page.get_by_label("چسبیدن به اجزا").uncheck()  # a reload resets the options; the mapping needs exact coordinates
+    page.get_by_label("شبکه", exact=True).uncheck()
     button(page, "انتخاب").click()
     button(page, "نمایش کل").click()
     at = screen_mapping(page)
