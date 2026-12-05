@@ -359,3 +359,49 @@ test("grip edits refuse zero-length results, bad indexes, mixed fields and locke
   assert.throws(run("l", { radiusMm: 5 }), code("unsupported_object"));
   assert.throws(run("k", { point: { index: 0, to: P(1, 1) } }), code("drawing_locked"));
 });
+
+const level = (id: string, name: string, elevationMm: number) => ({ id, name, elevationMm });
+
+test("levels: add, rename, change elevation, with trimmed unique names and whole millimetres", () => {
+  let m = withDrawings();
+  m = applyCommand(m, { type: "addLevel", level: level("l1", "  همکف ", 0) });
+  m = applyCommand(m, { type: "addLevel", level: level("l2", "طبقه اول", 3000) });
+  assert.deepEqual(m.levels.map((l) => l.name), ["همکف", "طبقه اول"]);
+  m = applyCommand(m, { type: "updateLevel", id: "l2", changes: { elevationMm: 3200, name: "اول" } });
+  assert.deepEqual(m.levels[1], level("l2", "اول", 3200));
+  assert.deepEqual(checkModel(m), []);
+  const bad = (c: Command, e: string) => assert.throws(() => applyCommand(m, c), code(e));
+  bad({ type: "addLevel", level: level("l3", "  ", 0) }, "invalid_level_name");
+  bad({ type: "addLevel", level: level("l3", "x".repeat(201), 0) }, "invalid_level_name");
+  bad({ type: "addLevel", level: level("l3", "همکف", 100) }, "duplicate_level_name");
+  bad({ type: "addLevel", level: level("l3", "Roof", 0.5) }, "invalid_elevation");
+  bad({ type: "addLevel", level: level("l3", "Roof", 1e9) }, "invalid_elevation");
+  bad({ type: "addLevel", level: level("l1", "Roof", 0) }, "duplicate_id");
+  bad({ type: "updateLevel", id: "l2", changes: { name: "همکف" } }, "duplicate_level_name");
+  bad({ type: "updateLevel", id: "nope", changes: { name: "x" } }, "unknown_level");
+  assert.equal(applyCommand(m, { type: "updateLevel", id: "l1", changes: { name: "همکف" } }).levels[0]!.name, "همکف"); // its own name
+});
+
+test("levels: drawings are assigned explicitly and a level in use cannot be removed", () => {
+  let m = withDrawings(lineAt("a", P(0, 0), P(1000, 0)), { ...lineAt("k", P(0, 5), P(1000, 5)), locked: true });
+  m = applyCommand(m, { type: "addLevel", level: level("l1", "همکف", 0) });
+  m = applyCommand(m, { type: "setDrawingLevel", ids: ["a"], levelId: "l1" });
+  assert.equal(m.drawings[0]!.levelId, "l1");
+  assert.deepEqual(checkModel(m), []);
+  assert.throws(() => applyCommand(m, { type: "removeLevel", id: "l1" }), code("level_not_empty"));
+  assert.throws(() => applyCommand(m, { type: "setDrawingLevel", ids: ["k"], levelId: "l1" }), code("drawing_locked"));
+  assert.throws(() => applyCommand(m, { type: "setDrawingLevel", ids: ["a"], levelId: "zzz" }), code("unknown_level"));
+  assert.throws(() => applyCommand(m, { type: "setDrawingLevel", ids: [], levelId: null }), code("nothing_selected"));
+  const free = applyCommand(m, { type: "setDrawingLevel", ids: ["a"], levelId: null });
+  assert.equal(free.drawings[0]!.levelId, null);
+  assert.deepEqual(applyCommand(free, { type: "removeLevel", id: "l1" }).levels, []);
+  const h = execute(createHistory(m), { type: "setDrawingLevel", ids: ["a"], levelId: null });
+  assert.equal(undo(h).present.drawings[0]!.levelId, "l1"); // one undoable step
+});
+
+test("new drawings go on the active level", () => {
+  const ctx = { ...context(), levelId: "l1" };
+  const made = (r: { command: Command | null }) => (r.command as { drawings: Drawing[] }).drawings[0]!;
+  assert.equal(made(toolClick("text", [], P(0, 0), { ...ctx, text: "x", textHeightMm: 100 })).levelId, "l1");
+  assert.equal(made(toolClick("text", [], P(0, 0), { ...context(), text: "x", textHeightMm: 100 })).levelId, null);
+});

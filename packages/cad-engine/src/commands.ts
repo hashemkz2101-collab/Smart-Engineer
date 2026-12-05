@@ -1,6 +1,6 @@
 import {
-  MAX_AXES, MAX_DRAWINGS, MAX_LAYERS, axisKey, drawingError, isValidAxis, validatePolygon, GeometryError,
-  type Axis, type BuildingModel, type Drawing, type Layer, type Point,
+  MAX_AXES, MAX_COORD_MM, MAX_DRAWINGS, MAX_LAYERS, MAX_LEVELS, axisKey, drawingError, isValidAxis, validatePolygon, GeometryError,
+  type Axis, type BuildingModel, type Drawing, type Layer, type Level, type Point,
 } from "@smart-engineer/building-model";
 import { transformDrawing, type Transform } from "./geometry.js";
 import { normaliseDeg } from "./primitives.js";
@@ -47,7 +47,11 @@ export type Command =
   | { type: "addLayer"; layer: Layer }
   | { type: "updateLayer"; id: string; changes: Partial<Omit<Layer, "id">> }
   | { type: "removeLayer"; id: string }
-  | { type: "setDrawingLayer"; ids: string[]; layerId: string };
+  | { type: "setDrawingLayer"; ids: string[]; layerId: string }
+  | { type: "addLevel"; level: Level }
+  | { type: "updateLevel"; id: string; changes: Partial<Omit<Level, "id">> }
+  | { type: "removeLevel"; id: string }
+  | { type: "setDrawingLevel"; ids: string[]; levelId: string | null };
 
 export class CadError extends Error {
   readonly code: string;
@@ -58,6 +62,23 @@ function layerOf(m: BuildingModel, id: string): Layer {
   const layer = m.layers.find((l) => l.id === id);
   if (!layer) throw new CadError("unknown_layer");
   return layer;
+}
+
+function levelOf(m: BuildingModel, id: string): Level {
+  const level = m.levels.find((l) => l.id === id);
+  if (!level) throw new CadError("unknown_level");
+  return level;
+}
+
+const levelKey = (name: string) => name.trim().toLowerCase();
+
+/** A level as it will be stored: trimmed name (1-200 characters, unique), whole-millimetre elevation. */
+function checkedLevel(m: BuildingModel, level: Level): Level {
+  const name = typeof level.name === "string" ? level.name.trim() : "";
+  if (name === "" || name.length > 200 || name.includes("\u0000")) throw new CadError("invalid_level_name");
+  if (!Number.isInteger(level.elevationMm) || Math.abs(level.elevationMm) > MAX_COORD_MM) throw new CadError("invalid_elevation");
+  if (m.levels.some((l) => l.id !== level.id && levelKey(l.name) === levelKey(name))) throw new CadError("duplicate_level_name");
+  return { ...level, name };
 }
 
 function editableLayer(m: BuildingModel, id: string): void {
@@ -172,6 +193,29 @@ export function applyCommand(m: BuildingModel, c: Command): BuildingModel {
       if (m.layers.length === 1) throw new CadError("last_layer");
       if (m.drawings.some((d) => d.layerId === c.id)) throw new CadError("layer_not_empty");
       return { ...m, layers: m.layers.filter((l) => l.id !== c.id) };
+    case "addLevel": {
+      if (m.levels.length >= MAX_LEVELS) throw new CadError("too_many_levels");
+      const ids = [...m.levels, ...m.elements, ...m.layers, ...m.drawings, ...m.axes].map((i) => i.id);
+      if (ids.includes(c.level.id)) throw new CadError("duplicate_id");
+      return { ...m, levels: [...m.levels, checkedLevel(m, c.level)] };
+    }
+    case "updateLevel": {
+      const next = checkedLevel(m, { ...levelOf(m, c.id), ...c.changes, id: c.id });
+      return { ...m, levels: m.levels.map((l) => (l.id === c.id ? next : l)) };
+    }
+    case "removeLevel":
+      levelOf(m, c.id);
+      // nothing is unassigned silently: move the drawings first
+      if (m.drawings.some((d) => d.levelId === c.id) || m.elements.some((e) => e.levelId === c.id)) {
+        throw new CadError("level_not_empty");
+      }
+      return { ...m, levels: m.levels.filter((l) => l.id !== c.id) };
+    case "setDrawingLevel": {
+      editable(m, c.ids);
+      if (c.levelId !== null) levelOf(m, c.levelId);
+      const ids = new Set(c.ids);
+      return { ...m, drawings: m.drawings.map((d) => (ids.has(d.id) ? { ...d, levelId: c.levelId } : d)) };
+    }
     case "setDrawingLayer": {
       editable(m, c.ids);
       editableLayer(m, c.layerId);

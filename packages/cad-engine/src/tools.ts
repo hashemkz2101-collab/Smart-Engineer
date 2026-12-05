@@ -18,13 +18,15 @@ export const MULTI_POINT_TOOLS: ToolName[] = ["polyline", "curve", "site"];
 /** `text` and `textHeightMm` are what the text tool places; they come from the tool's own fields. */
 export interface ToolContext {
   layerId: string; selection: string[]; newId: () => string; text?: string; textHeightMm?: number;
+  /** the active level: new drawings are put on it (null or missing: no level) */
+  levelId?: string | null;
   /** the axis tool: a typed label (empty: the next free one) and the labels already in use */
   axisLabel?: string; axisLabels?: string[];
 }
 export interface ToolResult { points: Point[]; command: Command | null }
 
 export const drawingBase = (ctx: ToolContext) =>
-  ({ id: ctx.newId(), layerId: ctx.layerId, levelId: null, locked: false });
+  ({ id: ctx.newId(), layerId: ctx.layerId, levelId: ctx.levelId ?? null, locked: false });
 
 export function rectanglePoints(a: Point, b: Point): Point[] {
   return [a, { x: b.x, y: a.y }, b, { x: a.x, y: b.y }];
