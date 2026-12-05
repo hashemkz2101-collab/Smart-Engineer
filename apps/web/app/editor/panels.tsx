@@ -115,6 +115,48 @@ export function Layers({ model, active, hasSelection, onActive, run, newId }: {
   );
 }
 
+export function Levels({ model, active, onActive, run, reject, newId }: {
+  model: BuildingModel; active: string | null; onActive: (id: string | null) => void;
+  run: (c: Command) => boolean; reject: (message: string) => void; newId: () => string;
+}) {
+  const sorted = [...model.levels].sort((a, b) => a.elevationMm - b.elevationMm);
+  const add = () => {
+    const names = new Set(model.levels.map((l) => l.name.trim().toLowerCase()));
+    let n = model.levels.length + 1;
+    while (names.has(`طبقه ${n}`)) n += 1;
+    const top = model.levels.reduce((m, l) => Math.max(m, l.elevationMm), -Infinity);
+    run({ type: "addLevel", level: { id: newId(), name: `طبقه ${n}`, elevationMm: model.levels.length ? top + 3000 : 0 } });
+  };
+  return (
+    <>
+      <h2>طبقه‌ها</h2>
+      <p className="note">اجزای تازه روی طبقه فعال قرار می‌گیرند.</p>
+      <ul className="levels">
+        <li><label><input type="radio" name="level" aria-label="طبقه فعال: بدون طبقه" checked={active === null}
+          onChange={() => onActive(null)} />بدون طبقه</label></li>
+        {sorted.map((l) => (
+          <li key={l.id}>
+            <input type="radio" name="level" aria-label={`طبقه فعال: ${l.name}`} checked={active === l.id}
+              onChange={() => onActive(l.id)} />
+            <input className="name" aria-label="نام طبقه" key={l.name} defaultValue={l.name} maxLength={200}
+              onBlur={(e) => {
+                if (e.target.value !== l.name && !run({ type: "updateLevel", id: l.id, changes: { name: e.target.value } })) e.target.value = l.name;
+              }} />
+            <label>تراز <input className="elevation" aria-label="تراز طبقه (متر)" key={l.elevationMm} inputMode="decimal"
+              defaultValue={metres(l.elevationMm)} onBlur={(e) => {
+                const mm = toMm(e.target.value, true);
+                if (mm === null) { reject("عدد نامعتبر است."); e.target.value = metres(l.elevationMm); return; }
+                if (mm !== l.elevationMm && !run({ type: "updateLevel", id: l.id, changes: { elevationMm: mm } })) e.target.value = metres(l.elevationMm);
+              }} /> m</label>
+            <button onClick={() => run({ type: "removeLevel", id: l.id })}>حذف طبقه</button>
+          </li>
+        ))}
+      </ul>
+      <button onClick={add}>طبقه جدید</button>
+    </>
+  );
+}
+
 export function Properties({ model, selection, run, reject }: {
   model: BuildingModel; selection: string[]; run: (c: Command) => void; reject: (message: string) => void;
 }) {
@@ -131,6 +173,20 @@ export function Properties({ model, selection, run, reject }: {
     <>
       <h2>مشخصات</h2>
       <p>اجزا: {model.drawings.length} — انتخاب‌شده: {selected.length}</p>
+      {selected.length > 0 && model.levels.length > 0 && (() => {
+        const used = new Set(selected.map((d) => d.levelId));
+        const value = used.size === 1 ? [...used][0] ?? "" : "mixed";
+        return (
+          <label>طبقه{" "}
+            <select aria-label="طبقه جزء" value={value} onChange={(e) =>
+              run({ type: "setDrawingLevel", ids: selected.map((d) => d.id), levelId: e.target.value === "" ? null : e.target.value })}>
+              {value === "mixed" && <option value="mixed" disabled>— متفاوت —</option>}
+              <option value="">بدون طبقه</option>
+              {model.levels.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+            </select>
+          </label>
+        );
+      })()}
       {one && (
         <dl>
           <dt>نوع</dt><dd>{DRAWING_LABELS[one.type]}</dd>

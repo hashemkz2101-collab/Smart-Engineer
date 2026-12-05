@@ -193,6 +193,7 @@ def draw_and_save(page, screenshot: str) -> None:
     axes_grid(page)
     window_and_grips(page)
     autosave_draft(page)
+    levels(page)
     button(page, "بستن پروژه").click()
 
 
@@ -347,6 +348,78 @@ def autosave_draft(page) -> None:
     open_editor(page)
     expect(page.get_by_text(f"اجزا: {before + 1} —")).to_be_visible()
     expect(banner).to_have_count(0)  # discarding removed it from the server
+
+
+def levels(page) -> None:
+    """Levels: add, rename, elevation, drawings go on the active level, a level in use cannot be removed."""
+    page.get_by_label("چسبیدن به اجزا").uncheck()
+    page.get_by_label("شبکه", exact=True).uncheck()
+    names = page.get_by_label("نام طبقه")
+    expect(names).to_have_count(0)
+    button(page, "طبقه جدید").click()
+    button(page, "طبقه جدید").click()
+    expect(names).to_have_count(2)
+    expect(names.nth(0)).to_have_value("طبقه 1")
+    expect(names.nth(1)).to_have_value("طبقه 2")
+    elevations = page.get_by_label("تراز طبقه (متر)")
+    expect(elevations.nth(0)).to_have_value("0.000")
+    expect(elevations.nth(1)).to_have_value("3.000")  # the next one is placed 3 m above the highest
+    names.nth(1).fill("اول")
+    names.nth(1).press("Tab")
+    elevations.nth(1).fill("3.2")
+    elevations.nth(1).press("Tab")
+    expect(elevations.nth(1)).to_have_value("3.200")
+    names.nth(0).fill("اول")  # a duplicate name is refused and the field gets the old name back
+    names.nth(0).press("Tab")
+    expect(page.get_by_text("نام طبقه تکراری است.")).to_be_visible()
+    expect(names.nth(0)).to_have_value("طبقه 1")
+    elevations.nth(0).fill("abc")
+    elevations.nth(0).press("Tab")
+    expect(page.get_by_text("عدد نامعتبر است.")).to_be_visible()
+    expect(elevations.nth(0)).to_have_value("0.000")
+    # a new line is put on the active level
+    page.get_by_label("طبقه فعال: اول").check()
+    button(page, "خط").click()
+    type_points(page, "80,80", "@2,0")
+    button(page, "انتخاب").click()
+    button(page, "نمایش کل").click()
+    at = screen_mapping(page)
+    page.mouse.move(*at(79, 81))
+    page.mouse.down()
+    page.mouse.move(*at(83, 79), steps=6)
+    page.mouse.up()
+    chosen = page.get_by_label("طبقه جزء")
+    expect(chosen.locator("option:checked")).to_have_text("اول")
+    button(page, "حذف طبقه").nth(1).click()  # level "اول" is in use
+    expect(page.get_by_text("طبقه خالی نیست؛ ابتدا اجزای آن را به طبقه دیگر ببرید.")).to_be_visible()
+    expect(names).to_have_count(2)
+    chosen.select_option(label="بدون طبقه")
+    expect(chosen.locator("option:checked")).to_have_text("بدون طبقه")
+    chosen.select_option(label="اول")  # and back, then save: the assignment must survive a reload
+    button(page, "ذخیره").click()
+    expect(page.get_by_test_id("save-state")).to_contain_text("بدون تغییر")
+    page.reload()
+    open_editor(page)
+    expect(names).to_have_count(2)
+    expect(names.nth(1)).to_have_value("اول")
+    expect(elevations.nth(1)).to_have_value("3.200")
+    page.get_by_label("چسبیدن به اجزا").uncheck()  # a reload resets the options; the mapping needs exact coordinates
+    page.get_by_label("شبکه", exact=True).uncheck()
+    button(page, "انتخاب").click()
+    button(page, "نمایش کل").click()
+    at = screen_mapping(page)
+    page.mouse.move(*at(79, 81))
+    page.mouse.down()
+    page.mouse.move(*at(83, 79), steps=6)
+    page.mouse.up()
+    expect(page.get_by_label("طبقه جزء").locator("option:checked")).to_have_text("اول")
+    page.get_by_label("طبقه جزء").select_option(label="بدون طبقه")
+    button(page, "حذف طبقه").nth(1).click()  # now empty
+    expect(names).to_have_count(1)
+    button(page, "واگرد").click()  # undo brings the level back
+    expect(names).to_have_count(2)
+    button(page, "ذخیره").click()
+    expect(page.get_by_test_id("save-state")).to_contain_text("بدون تغییر")
 
 
 def axes_grid(page) -> None:

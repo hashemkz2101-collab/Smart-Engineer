@@ -14,7 +14,7 @@ import { api, message } from "../session";
 import { Canvas } from "./canvas";
 import { DynamicBox, type BoxField } from "./dynamic-box";
 import { DxfDialog } from "./dxf-dialog";
-import { Axes, Layers, Properties } from "./panels";
+import { Axes, Layers, Levels, Properties } from "./panels";
 import {
   FIELD_LABELS, HINTS, dxfErrorText, SNAP_LABELS, TOOL_GROUPS, TOOL_PARAMS, errorText, metres, parameterMm, type Param,
 } from "./labels";
@@ -36,6 +36,7 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
   const [cursor, setCursor] = useState<Snap | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [activeLayer, setActiveLayer] = useState(history.present.layers[0]!.id);
+  const [activeLevel, setActiveLevel] = useState<string | null>(null);
   const [options, setOptions] = useState({ objects: true, grid: true, ortho: false });
   const [view, setView] = useState<View>({ scale: 0.05, offsetX: 0, offsetY: 0 });
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -157,7 +158,7 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
   const run = (command: Command) => attempt(() => command);
 
   const context = (): ToolContext =>
-    ({ layerId: layer.id, selection, newId, text: params.text, textHeightMm: parameterMm(params.textHeight) ?? undefined,
+    ({ layerId: layer.id, selection, newId, levelId: model.levels.some((l) => l.id === activeLevel) ? activeLevel : null, text: params.text, textHeightMm: parameterMm(params.textHeight) ?? undefined,
       axisLabel: params.axisLabel, axisLabels: model.axes.map((a) => a.label) });
 
   function apply(result: ToolResult) {
@@ -480,6 +481,8 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
           <Axes model={model} run={run} />
           <Layers model={model} active={layer.id} hasSelection={selection.length > 0}
             onActive={setActiveLayer} run={run} newId={newId} />
+          <Levels model={model} active={model.levels.some((l) => l.id === activeLevel) ? activeLevel : null}
+            onActive={setActiveLevel} run={run} reject={setStatus} newId={newId} />
         </aside>
         <div className="canvas-area" ref={area}>
           <Canvas model={model} view={view} size={size} tool={tool} preview={preview()} cursor={cursor}
