@@ -25,3 +25,13 @@ class ProjectVersion(Base):
     number: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
     model: Mapped[dict] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(default=now)
+
+
+class ProjectDraft(Base):
+    """The unsaved state of a project, kept by autosave. Not a version: it is replaced on every
+    autosave, and removed when a version is saved or restored."""
+    __tablename__ = "project_drafts"
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id"), primary_key=True)
+    base_version: Mapped[int]
+    model: Mapped[dict] = mapped_column(JSON)
+    updated_at: Mapped[datetime] = mapped_column(default=now)

@@ -1,5 +1,5 @@
 import type {
-  AcceptedOut, BuildingModel, DxfPreview, ProfileOut, ProjectDetail, ProjectSummary, SessionOut,
+  AcceptedOut, BuildingModel, DraftOut, DxfPreview, ProfileOut, ProjectDetail, ProjectSummary, SessionOut,
 } from "./types.gen.js";
 
 export type * from "./types.gen.js";
@@ -86,6 +86,12 @@ export function createClient(options: ClientOptions) {
     readProject: (projectId: string) => call<ProjectDetail>("GET", `/projects/${id(projectId)}`),
     saveVersion: (projectId: string, base_version: number, model: BuildingModel) =>
       call<ProjectSummary>("POST", `/projects/${id(projectId)}/versions`, { base_version, model }),
+    /** Autosave: the unsaved state, replaced on every call. Not a version. */
+    saveDraft: (projectId: string, base_version: number, model: BuildingModel) =>
+      call<DraftOut>("PUT", `/projects/${id(projectId)}/draft`, { base_version, model }),
+    /** Rejects with code "draft_not_found" when there is none for the current version. */
+    readDraft: (projectId: string) => call<DraftOut>("GET", `/projects/${id(projectId)}/draft`),
+    deleteDraft: (projectId: string) => call<void>("DELETE", `/projects/${id(projectId)}/draft`),
     deleteProject: (projectId: string) => call<void>("DELETE", `/projects/${id(projectId)}`),
     undeleteProject: (projectId: string) =>
       call<ProjectSummary>("POST", `/projects/${id(projectId)}/undelete`),

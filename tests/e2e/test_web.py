@@ -1,4 +1,5 @@
 """Browser test of the built web app against the running API (see the e2e job in CI)."""
+import re
 import sys
 import tempfile
 import uuid
@@ -191,6 +192,7 @@ def draw_and_save(page, screenshot: str) -> None:
     text_and_dimension(page)
     axes_grid(page)
     window_and_grips(page)
+    autosave_draft(page)
     button(page, "بستن پروژه").click()
 
 
@@ -308,6 +310,43 @@ def window_and_grips(page) -> None:
     expect(page.get_by_text("2.236 m", exact=True)).to_be_visible()
     button(page, "ذخیره").click()
     expect(page.get_by_test_id("save-state")).to_contain_text("بدون تغییر")
+
+
+def autosave_draft(page) -> None:
+    """Unsaved work is kept on the server: restore it after a reload, then discard another one."""
+    objects = lambda: int(re.search(r"اجزا: (\d+)", page.get_by_text(re.compile(r"اجزا: \d+ —")).inner_text())[1])  # noqa: E731
+    saved_draft = lambda: expect(page.get_by_test_id("draft-state")).to_have_text("پیش‌نویس ذخیره شد", timeout=15000)  # noqa: E731
+    banner = page.get_by_test_id("draft-banner")
+    before = objects()
+    button(page, "دایره").click()
+    type_points(page, "50,50", "1")
+    saved_draft()
+    page.reload()  # the circle was never saved as a version
+    open_editor(page)
+    expect(banner).to_be_visible()
+    expect(page.get_by_text(f"اجزا: {before} —")).to_be_visible()  # offered, not applied
+    button(page, "بازیابی پیش‌نویس").click()
+    expect(banner).to_have_count(0)
+    expect(page.get_by_text(f"اجزا: {before + 1} —")).to_be_visible()
+    expect(page.get_by_test_id("save-state")).to_contain_text("ذخیره‌نشده")
+    button(page, "ذخیره").click()
+    expect(page.get_by_test_id("save-state")).to_contain_text("بدون تغییر")
+    page.reload()
+    open_editor(page)
+    expect(banner).to_have_count(0)  # saving removed the draft
+    button(page, "دایره").click()
+    type_points(page, "60,60", "1")
+    saved_draft()
+    page.reload()
+    open_editor(page)
+    button(page, "دور انداختن").click()
+    expect(banner).to_have_count(0)
+    expect(page.get_by_text(f"اجزا: {before + 1} —")).to_be_visible()
+    expect(page.get_by_test_id("save-state")).to_contain_text("بدون تغییر")
+    page.reload()
+    open_editor(page)
+    expect(page.get_by_text(f"اجزا: {before + 1} —")).to_be_visible()
+    expect(banner).to_have_count(0)  # discarding removed it from the server
 
 
 def axes_grid(page) -> None:

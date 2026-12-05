@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { MAX_TEXT_LENGTH, checkModel, upgradeModel, type Point } from "@smart-engineer/building-model";
-import { ApiError, type ProjectDetail } from "@smart-engineer/api-client";
+import { ApiError, type DraftOut, type ProjectDetail } from "@smart-engineer/api-client";
 import {
   CadError, MULTI_POINT_TOOLS, POINT_TOOLS, SELECTION_TOOLS, applyCommand, applyInput, boundsOf, corner,
   createHistory, execute, extend, fieldsFor, finish, fit, gridStep, isVisible, liveValues, offset,
@@ -18,6 +18,8 @@ import { Axes, Layers, Properties } from "./panels";
 import {
   FIELD_LABELS, HINTS, dxfErrorText, SNAP_LABELS, TOOL_GROUPS, TOOL_PARAMS, errorText, metres, parameterMm, type Param,
 } from "./labels";
+
+const AUTOSAVE_MS = 2000; // quiet time after the last change before the draft is sent
 
 // crypto.randomUUID is missing on plain http pages, getRandomValues is not
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)),
@@ -53,6 +55,57 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
   const dirty = model !== saved;
   const layer = model.layers.find((l) => l.id === activeLayer) ?? model.layers[0]!;
   const [gripDrag, setGripDrag] = useState<{ id: string; index: number } | null>(null);
+  // Autosave: the unsaved state is kept on the server as a draft (not a version) so that closing
+  // the browser or a crash loses nothing. A found draft is offered, never applied silently.
+  const [draft, setDraft] = useState<DraftOut | null>(null);
+  const [draftState, setDraftState] = useState("");
+  const draftOnServer = useRef(false);
+
+  useEffect(() => {
+    let alive = true;
+    api.readDraft(project.id).then((found) => {
+      if (!alive || found.base_version !== project.current_version) return;
+      if (JSON.stringify(upgradeModel(found.model)) === JSON.stringify(upgradeModel(project.model))) {
+        void api.deleteDraft(project.id).catch(() => undefined); // nothing differs from the saved version
+      } else setDraft(found);
+    }).catch(() => undefined); // no draft (404) or offline: nothing to offer
+    return () => { alive = false; };
+  }, [project.id, project.current_version, project.model]);
+
+  useEffect(() => {
+    if (draft) return; // an offered draft waits for the user's choice and must not be overwritten
+    if (!dirty) {
+      if (draftOnServer.current) {
+        draftOnServer.current = false;
+        setDraftState("");
+        void api.deleteDraft(project.id).catch(() => undefined);
+      }
+      return;
+    }
+    if (saving) return;
+    const snapshot = model;
+    const timer = setTimeout(() => {
+      if (checkModel(snapshot).length) return;
+      api.saveDraft(project.id, version, snapshot)
+        .then(() => { draftOnServer.current = true; setDraftState("پیش‌نویس ذخیره شد"); })
+        .catch(() => setDraftState("پیش‌نویس ذخیره نشد"));
+    }, AUTOSAVE_MS);
+    return () => clearTimeout(timer);
+  }, [model, dirty, saving, version, draft, project.id]);
+
+  function restoreDraft() {
+    if (!draft) return;
+    draftOnServer.current = true;
+    setHistory((h) => replaceModel(h, upgradeModel(draft.model)));
+    setStatus("پیش‌نویس بازیابی شد؛ ذخیره کنید.");
+    setDraft(null);
+  }
+
+  function discardDraft() {
+    setDraft(null);
+    void api.deleteDraft(project.id).catch(() => undefined);
+  }
+
   const selection = picked.filter((id) => model.drawings.some((d) => d.id === id && isVisible(model, d)));
 
   const fitAll = useCallback((width: number, height: number) => {
@@ -415,6 +468,13 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
         </span>
         <button className="save" disabled={saving || !dirty} onClick={() => void save()}>ذخیره</button>
       </header>
+      {draft && (
+        <div className="draft-banner" role="alert" data-testid="draft-banner">
+          <span>تغییرات ذخیره‌نشده‌ای از {new Date(draft.updated_at).toLocaleString("fa-IR")} پیدا شد.</span>
+          <button onClick={restoreDraft}>بازیابی پیش‌نویس</button>
+          <button onClick={discardDraft}>دور انداختن</button>
+        </div>
+      )}
       <div className="workspace">
         <aside className="left">
           <Axes model={model} run={run} />
@@ -452,6 +512,7 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
         {toggle("grid", "شبکه")}
         {toggle("ortho", "راست‌گوشه")}
         <span dir="ltr">grid {metres(gridStep(view.scale))} m</span>
+        <span data-testid="draft-state">{draftState}</span>
         <span data-testid="save-state">نسخه {version} — {saving ? "در حال ذخیره" : dirty ? "ذخیره‌نشده" : "بدون تغییر"}</span>
         <span role="status">{status || HINTS[tool]}</span>
       </footer>

@@ -3,7 +3,7 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db, now
@@ -13,7 +13,7 @@ from app.modules.building_model.schema import (
 from app.modules.user_management.api import current_user
 from app.modules.user_management.models import User
 
-from .models import Project, ProjectVersion
+from .models import Project, ProjectDraft, ProjectVersion
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
@@ -46,6 +46,12 @@ class VersionDetail(VersionInfo):
 class SaveIn(BaseModel):
     base_version: int = Field(ge=1)
     model: BuildingModel
+
+
+class DraftOut(BaseModel):
+    base_version: int
+    model: BuildingModel
+    updated_at: datetime
 
 
 class RestoreIn(BaseModel):
@@ -92,6 +98,7 @@ def _append(db: Session, p: Project, base_version: int, model: dict) -> dict:
         raise HTTPException(409, {"code": "version_conflict", "current_version": p.current_version})
     p.current_version += 1
     p.updated_at = now()
+    db.execute(delete(ProjectDraft).where(ProjectDraft.project_id == p.id))  # the new version replaces it
     db.add(ProjectVersion(project_id=p.id, number=p.current_version, model=model))
     db.commit()
     return _summary(p)
@@ -195,3 +202,43 @@ def restore(project_id: uuid.UUID, number: int, body: RestoreIn,
     """Restoring adds a new version; history is never rewritten."""
     p = _owned(db, project_id, user, lock=True)
     return _append(db, p, body.base_version, upgrade_model(_version(db, p, number).model))
+
+
+@router.put("/{project_id}/draft", response_model=DraftOut)
+def put_draft(project_id: uuid.UUID, body: SaveIn, user: User = Depends(current_user),
+              db: Session = Depends(get_db)):
+    """Autosave. The model is checked like a save, but no version is created. A draft that is not
+    based on the current version is refused: the project has moved on and must be reopened."""
+    errors = check_model(body.model)
+    if errors:
+        raise HTTPException(422, {"code": "invalid_model", "errors": errors})
+    p = _owned(db, project_id, user, lock=True)
+    if body.base_version != p.current_version:
+        raise HTTPException(409, {"code": "version_conflict", "current_version": p.current_version})
+    draft = db.get(ProjectDraft, p.id) or ProjectDraft(project_id=p.id)
+    draft.base_version, draft.updated_at = body.base_version, now()
+    draft.model = body.model.model_dump(mode="json")
+    db.add(draft)
+    db.commit()
+    return {"base_version": draft.base_version, "model": upgrade_model(draft.model),
+            "updated_at": draft.updated_at}
+
+
+@router.get("/{project_id}/draft", response_model=DraftOut)
+def read_draft(project_id: uuid.UUID, user: User = Depends(current_user),
+               db: Session = Depends(get_db)):
+    p = _owned(db, project_id, user)
+    draft = db.get(ProjectDraft, p.id)
+    if not draft or draft.base_version != p.current_version:
+        raise HTTPException(404, "draft_not_found")
+    return {"base_version": draft.base_version, "model": upgrade_model(draft.model),
+            "updated_at": draft.updated_at}
+
+
+@router.delete("/{project_id}/draft", status_code=204)
+def delete_draft(project_id: uuid.UUID, user: User = Depends(current_user),
+                 db: Session = Depends(get_db)):
+    p = _owned(db, project_id, user, lock=True)
+    db.execute(delete(ProjectDraft).where(ProjectDraft.project_id == p.id))
+    db.commit()
+    return Response(status_code=204)
