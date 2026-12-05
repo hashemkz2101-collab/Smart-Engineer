@@ -99,6 +99,7 @@ export const DXF_ERRORS: Record<string, string> = {
   nothing_to_import: "چیزی که قابل ورود باشد در فایل نبود.",
   invalid_result: "نتیجه ورود با مدل پروژه سازگار نیست.",
   version_conflict: "نسخه جدیدتری روی سرور هست.",
+  draft_not_found: "پیش‌نویسی پیدا نشد.",
   project_not_found: "پروژه پیدا نشد.",
   not_authenticated: "نشست منقضی شده است.",
   network_error: "ارتباط با سرور برقرار نشد.",

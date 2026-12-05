@@ -50,7 +50,7 @@ def app():
 def client(app):
     with app.state.engine.begin() as conn:
         conn.execute(text(
-            "TRUNCATE project_versions, projects, auth_attempts, user_tokens, users"))
+            "TRUNCATE project_drafts, project_versions, projects, auth_attempts, user_tokens, users"))
     app.state.mailer = FakeMailer()
     with TestClient(app) as test_client:
         yield test_client

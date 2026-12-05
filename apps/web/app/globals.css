@@ -73,3 +73,8 @@ li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0
 .grip:hover { fill: #4cc2ff; }
 .selbox { fill: #4cc2ff22; stroke: #4cc2ff; stroke-width: 1; pointer-events: none; }
 .selbox.crossing { fill: #6fe08a22; stroke: #6fe08a; stroke-dasharray: 5 4; }
+
+.draft-banner { display: flex; gap: 0.75rem; align-items: center; padding: 0.4rem 1rem; background: #3a2f12; border-bottom: 1px solid #e6aa3c; }
+.draft-banner span { flex: 1; }
+.editor .draft-banner button { background: #e6aa3c; color: #14181d; padding: 0.2rem 0.8rem; }
+.editor .draft-banner button:last-child { background: #2a323a; color: #e6e9ec; }

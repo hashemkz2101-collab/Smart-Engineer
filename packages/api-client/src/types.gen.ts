@@ -65,6 +65,12 @@ export type DimensionDrawing = {
   type: "dimension";
 };
 
+export type DraftOut = {
+  base_version: number;
+  model: BuildingModel;
+  updated_at: string;
+};
+
 export type DxfPreview = {
   base_version: number;
   model: BuildingModel;
