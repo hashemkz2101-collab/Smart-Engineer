@@ -487,7 +487,7 @@ def level_view(page) -> None:
     expect(page.get_by_text("طبقه این جزء قفل است.")).to_be_visible()
     assert total() == base
     page.get_by_label("قفل طبقه: اول").uncheck()
-    page.keyboard.press("Delete")
+    button(page, "پاک‌کردن").click()  # the focus is on the checkbox, so the Delete key would not reach the editor
     expect(page.get_by_text(f"اجزا: {base - 1} —")).to_be_visible()
     button(page, "واگرد").click()
     expect(page.get_by_text(f"اجزا: {base} —")).to_be_visible()
