@@ -534,7 +534,7 @@ def walls(page) -> None:
     # no level, no wall
     button(page, "دیوار").click()
     page.get_by_label("طبقه فعال: بدون طبقه").check()
-    type_points(page, "50,50", "@2,0")
+    type_points(page, "50,50")  # the first point is already refused
     expect(page.get_by_text("برای کشیدن دیوار ابتدا یک طبقه بسازید و فعال کنید.")).to_be_visible()
     expect(walls_on_canvas).to_have_count(2)
     button(page, "انتخاب").click()
