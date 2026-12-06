@@ -90,3 +90,4 @@ li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0
   .print-portal { display: block; }
   html, body { background: #fff !important; margin: 0; }
 }
+.editor .sheet-preview svg { position: static; display: block; width: 100%; height: auto; touch-action: auto; }
