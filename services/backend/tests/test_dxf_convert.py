@@ -242,3 +242,28 @@ def test_dimension_math_matches_the_typescript_engine():
     data["drawings"] = [drawing(1, "dimension", start=p(0, 0), end=p(4000, 0), offsetMm=600)]
     parts = convert.dimension_parts(BuildingModel.model_validate(data).drawings[0])
     assert parts[2]["points"] == [(0, 600), (4000, 600)]
+
+
+def test_text_import_converts_height_rotation_and_joins_lines():
+    drawings, report = convert_one({"type": "text", "position": (1, 2, 0), "text": "اتاق\nخواب\x00",
+                                    "height": 0.25, "rotation": -90.0, "approximate": True}, unit="m")
+    assert drawings == [{"type": "text", "position": {"x": 1000, "y": 2000}, "text": "اتاق خواب",
+                         "heightMm": 250, "rotationDeg": 270.0}]
+    assert report["notes"] == {"text_anchor_approximate": 1}
+
+
+def test_text_that_cannot_be_kept_is_reported():
+    items = [
+        {"type": "line", "layer": "A", "points": [(0, 0), (10, 0)]},
+        {"type": "text", "layer": "A", "position": (0, 0, 0), "text": "  \n ", "height": 5, "rotation": 0},
+        {"type": "text", "layer": "A", "position": (0, 0, 0), "text": "x", "height": 0, "rotation": 0},
+        {"type": "text", "layer": "A", "position": (0, 0, 0), "text": "x", "height": 5, "rotation": 0,
+         "extrusion": (0.0, 0.0, -1.0)},
+        {"type": "text", "layer": "A", "position": (0, 0, 0), "text": "y" * 600, "height": 5, "rotation": 0},
+    ]
+    model, report = convert.import_primitives(
+        BuildingModel.model_validate(empty_model()), [], items, "mm")
+    assert report["skipped"] == {"TEXT:degenerate": 2, "TEXT:mirrored_text": 1}
+    assert report["notes"] == {"text_truncated": 1}
+    assert [d.type for d in model.drawings] == ["line", "text"]
+    assert len(model.drawings[1].text) == 500

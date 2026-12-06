@@ -100,6 +100,21 @@ def _primitive(entity, layer: str, distance: float) -> dict:
                     knots=[float(k) for k in entity.knots], rational=len(entity.weights) > 0,
                     flattened=_flatten(entity, distance))
         heights = [p[2] for p in item["flattened"]]
+    elif kind == "TEXT":
+        # with an alignment other than bottom-left the file anchors the text at its alignment point
+        aligned = bool(entity.dxf.get("halign", 0)) or bool(entity.dxf.get("valign", 0))
+        place = entity.dxf.align_point if aligned and entity.dxf.hasattr("align_point") else entity.dxf.insert
+        position = tuple(place)
+        item.update(type="text", position=position, text=str(entity.dxf.get("text", "")),
+                    height=float(entity.dxf.get("height", 0)), rotation=float(entity.dxf.get("rotation", 0)),
+                    approximate=aligned)
+        heights = [position[2]]
+    elif kind == "MTEXT":
+        position = tuple(entity.dxf.insert)
+        item.update(type="text", position=position, text=entity.plain_text(),
+                    height=float(entity.dxf.get("char_height", 0)), rotation=float(entity.get_rotation()),
+                    approximate=entity.dxf.get("attachment_point", 1) != 7)  # 7: bottom-left
+        heights = [position[2]]
     elif kind == "ELLIPSE":
         item.pop("extrusion", None)
         item.update(type="path", points=_flatten(entity, distance))
