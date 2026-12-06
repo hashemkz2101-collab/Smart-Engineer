@@ -25,6 +25,7 @@ function candidates(m: BuildingModel, extra: Point[]): Snap[] {
     }
   };
   if (m.site.boundary) addSegments(ringSegments(m.site.boundary));
+  addSegments(m.elements.map((w): [Point, Point] => [w.start, w.end])); // the centre lines of walls
   addSegments(m.axes.map((a): [Point, Point] => [a.start, a.end]));
   // where two axes cross; capped so a huge grid cannot slow the cursor down
   const grid = m.axes.slice(0, MAX_INTERSECTING_AXES);

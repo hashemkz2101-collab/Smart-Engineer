@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkModel, emptyModel, type BuildingModel, type Drawing, type Point } from "@smart-engineer/building-model";
 import {
-  wallOutline,
+  wallOutline, wallOutlines, pickWall,
   buildSheet, niceBarMetres, paperSize, type SheetOptions,
   CadError, HISTORY_LIMIT, gripsOf, selectInBox, applyInput, fieldsFor, liveValues, dimensionLine, replaceModel, transformDrawing, trim, applyCommand, boundsOf, createHistory, execute, finish, fit, gridStep,
   normaliseNumberText, ortho, parseCoordinate, parseLength, pick, redo, snap, toScreen, toWorld,
@@ -509,4 +509,48 @@ test("wall outline is the centre line widened by half the thickness, and it is p
   assert.equal(sheet.extentMm.width, 4000);
   assert.equal(sheet.extentMm.height, 200);
   assert.ok(sheet.items.some((i) => i.kind === "path" && i.widthMm === 0.35 && i.d.endsWith("Z")));
+});
+
+const rounded = (ring: Point[]) => ring.map((p) => P(Math.round(p.x * 1000) / 1000 + 0, Math.round(p.y * 1000) / 1000 + 0));
+
+test("wall corners: two walls meeting at an end are mitred", () => {
+  const a = wall("a", { start: P(0, 0), end: P(4000, 0) });
+  const b = wall("b", { start: P(4000, 0), end: P(4000, 3000) });
+  const out = wallOutlines([a, b]);
+  assert.deepEqual(rounded(out.get("a")!), [P(0, 100), P(3900, 100), P(4100, -100), P(0, -100)]);
+  assert.deepEqual(rounded(out.get("b")!), [P(3900, 100), P(3900, 3000), P(4100, 3000), P(4100, -100)]);
+  // the order of the walls and of their ends does not matter
+  const flipped = wallOutlines([wall("b", { start: P(4000, 3000), end: P(4000, 0) }), wall("a", { start: P(4000, 0), end: P(0, 0) })]);
+  assert.deepEqual(new Set(rounded(flipped.get("a")!).map((p) => `${p.x},${p.y}`)), new Set(rounded(out.get("a")!).map((p) => `${p.x},${p.y}`)));
+});
+
+test("wall corners: a wall ending on another wall is cut back to its face; others stay square", () => {
+  const host = wall("h", { start: P(0, 0), end: P(6000, 0) });
+  const above = wall("t", { start: P(3000, 3000), end: P(3000, 0) }); // comes from above, ends on the host
+  const out = wallOutlines([host, above]);
+  assert.deepEqual(rounded(out.get("h")!), rounded(wallOutline(host)));
+  assert.deepEqual(rounded(out.get("t")!), [P(3100, 3000), P(3100, 100), P(2900, 100), P(2900, 3000)]);
+  // a joint on another level, a parallel joint and a needle-sharp joint stay square
+  const other = wall("o", { levelId: "L2", start: P(4000, 0), end: P(4000, 3000) });
+  assert.deepEqual(rounded(wallOutlines([wall("a"), other]).get("a")!), rounded(wallOutline(wall("a"))));
+  const straight = wall("s", { start: P(4000, 0), end: P(8000, 0) });
+  assert.deepEqual(rounded(wallOutlines([wall("a"), straight]).get("a")!), rounded(wallOutline(wall("a"))));
+  const sharp = wall("p", { start: P(4000, 0), end: P(0, 20) });
+  assert.deepEqual(rounded(wallOutlines([wall("a"), sharp]).get("a")!), rounded(wallOutline(wall("a"))));
+});
+
+test("wall pick: inside the outline or near it, the later wall wins", () => {
+  const m = { ...wallModel(), elements: [wall("a"), wall("b", { start: P(0, 0), end: P(0, 3000) })] };
+  assert.equal(pickWall(m, P(2000, 50), 0)?.id, "a");
+  assert.equal(pickWall(m, P(2000, 150), 0), null);
+  assert.equal(pickWall(m, P(2000, 150), 60)?.id, "a");
+  assert.equal(pickWall(m, P(0, 0), 0)?.id, "b");
+  assert.equal(pickWall(m, P(9000, 9000), 100), null);
+});
+
+test("snap: the end and middle of a wall can be snapped to", () => {
+  const m = { ...wallModel(), elements: [wall("a")] };
+  const opts = { toleranceMm: 100, objects: true, gridMm: null };
+  assert.deepEqual(snap(m, P(3950, 40), opts), { point: P(4000, 0), kind: "endpoint" });
+  assert.deepEqual(snap(m, P(2010, 30), opts), { point: P(2000, 0), kind: "midpoint" });
 });

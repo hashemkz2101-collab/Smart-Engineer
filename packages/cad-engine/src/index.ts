@@ -10,3 +10,4 @@ export * from "./input.js";
 export * from "./tools.js";
 export * from "./select.js";
 export * from "./sheet.js";
+export * from "./walls.js";

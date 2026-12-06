@@ -531,6 +531,26 @@ def walls(page) -> None:
     open_editor(page)
     expect(walls_on_canvas).to_have_count(2)
     expect(page.get_by_label("ضخامت دیوار (متر)").nth(0)).to_have_value("0.300")
+    # a wall is selected by clicking it on the canvas or in the list; Delete removes it
+    page.get_by_label("چسبیدن به اجزا").uncheck()  # a reload resets the options; the mapping needs exact coordinates
+    page.get_by_label("شبکه", exact=True).uncheck()
+    button(page, "انتخاب").click()
+    button(page, "نمایش کل").click()
+    at = screen_mapping(page)
+    selected = page.locator("polygon.wall.selected")
+    expect(selected).to_have_count(0)
+    page.mouse.click(*at(32, 30))
+    expect(selected).to_have_count(1)
+    expect(page.locator('.walls li[data-selected="true"]')).to_have_count(1)
+    page.keyboard.press("Delete")
+    expect(walls_on_canvas).to_have_count(1)
+    button(page, "واگرد").click()
+    expect(walls_on_canvas).to_have_count(2)
+    page.mouse.click(*at(20, 20))  # empty ground clears the selection
+    expect(selected).to_have_count(0)
+    page.get_by_role("button", name="انتخاب دیوار 2").click()
+    expect(selected).to_have_count(1)
+    page.mouse.click(*at(20, 20))
     # no level, no wall
     button(page, "دیوار").click()
     page.get_by_label("طبقه فعال: بدون طبقه").check()
