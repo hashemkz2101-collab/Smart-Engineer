@@ -84,11 +84,11 @@ def wall_outlines(walls: list) -> dict:
                 h_b = o.thicknessMm / 2
                 a, b = _step(joint, _left(d_a), h_a), _step(joint, _left(d_a), -h_a)
                 c, d = _step(joint, _left(d_b), -h_b), _step(joint, _left(d_b), h_b)
-                l, r = _meet(a, d_a, c, d_b), _meet(b, d_a, d, d_b)
+                corner_l, corner_r = _meet(a, d_a, c, d_b), _meet(b, d_a, d, d_b)
                 reach = MAX_MITRE * max(w.thicknessMm, o.thicknessMm)
-                if math.dist(l, joint) > reach or math.dist(r, joint) > reach:
+                if math.dist(corner_l, joint) > reach or math.dist(corner_r, joint) > reach:
                     continue
-                _set_corners(outlines[w.id], at_start, l, r)
+                _set_corners(outlines[w.id], at_start, corner_l, corner_r)
             elif not touching:
                 host = None
                 for o in others:
@@ -105,9 +105,9 @@ def wall_outlines(walls: list) -> dict:
                     continue
                 side = 1 if _cross(u, d_a) > 0 else -1
                 face = _step(_start(host), _left(u), side * host.thicknessMm / 2)
-                l = _meet(_step(joint, _left(d_a), h_a), d_a, face, u)
-                r = _meet(_step(joint, _left(d_a), -h_a), d_a, face, u)
-                _set_corners(outlines[w.id], at_start, l, r)
+                corner_l = _meet(_step(joint, _left(d_a), h_a), d_a, face, u)
+                corner_r = _meet(_step(joint, _left(d_a), -h_a), d_a, face, u)
+                _set_corners(outlines[w.id], at_start, corner_l, corner_r)
     return outlines
 
 
