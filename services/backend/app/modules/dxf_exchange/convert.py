@@ -9,6 +9,7 @@ import uuid
 from collections import Counter
 
 from app.modules.building_model.geometry import MAX_COORD_MM
+from app.modules.dxf_exchange.walls import wall_polylines
 from app.modules.building_model.schema import (
     MAX_DRAWINGS, MAX_LAYERS, MAX_POLYLINE_POINTS, MAX_TEXT_LENGTH, BuildingModel, check_model,
 )
@@ -107,14 +108,6 @@ def _xy(p) -> tuple[int, int]:
     return p.x, p.y
 
 
-def _wall_outline(wall) -> list:
-    (x1, y1), (x2, y2) = _xy(wall.start), _xy(wall.end)
-    length = math.hypot(x2 - x1, y2 - y1)
-    nx = -(y2 - y1) / length * wall.thicknessMm / 2
-    ny = (x2 - x1) / length * wall.thicknessMm / 2
-    return [(x1 + nx, y1 + ny), (x2 + nx, y2 + ny), (x2 - nx, y2 - ny), (x1 - nx, y1 - ny)]
-
-
 def _half_up(v: float) -> int:
     return math.floor(v + 0.5)  # same rounding as Math.round in the TypeScript engine
 
@@ -180,8 +173,8 @@ def model_to_primitives(model: BuildingModel) -> tuple[list, list]:
                                      a.start.y - uy * AXIS_LABEL_GAP_MM)})
     if model.elements:
         layers.append({"name": WALL_LAYER, "color": "#ffbf00", "visible": True, "locked": False})
-        out += [{"type": "polyline", "layer": WALL_LAYER, "closed": True,
-                 "points": _wall_outline(w)} for w in model.elements]
+        out += [{"type": "polyline", "layer": WALL_LAYER, "closed": closed, "points": points}
+                for points, closed in wall_polylines(model.elements)]
     return layers, out
 
 
