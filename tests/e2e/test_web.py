@@ -508,6 +508,7 @@ def walls(page) -> None:
     type_points(page, "30,30", "@4,0", "@0,3")  # two chained walls
     button(page, "انتخاب").click()
     expect(walls_on_canvas).to_have_count(2)
+    expect(page.get_by_test_id("wall-edges")).to_have_count(1)  # one outline for all walls of the level
     thickness = page.get_by_label("ضخامت دیوار (متر)")
     expect(thickness).to_have_count(2)
     expect(thickness.nth(0)).to_have_value("0.250")

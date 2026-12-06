@@ -108,3 +108,76 @@ export function pickWall(m: BuildingModel, p: Point, toleranceMm: number): Wall 
   }
   return found;
 }
+
+const EDGE_EPS = 1e-9;
+/** Pieces of an outline edge shorter than this (millimetres) are dropped. */
+const MIN_PIECE_MM = 0.01;
+/** How far beside an edge a piece is tested to see whether the other side is covered by a wall. */
+const SIDE_MM = 0.5;
+
+function boxOf(ring: Point[]) {
+  const xs = ring.map((p) => p.x), ys = ring.map((p) => p.y);
+  return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
+}
+
+/** Parameters (0..1) along a -> b where the segment c -> d touches it, including a collinear overlap's ends. */
+function touchParams(a: Point, b: Point, c: Point, d: Point): number[] {
+  const r = { x: b.x - a.x, y: b.y - a.y }, s = { x: d.x - c.x, y: d.y - c.y };
+  const len2 = r.x * r.x + r.y * r.y;
+  const den = cross(r, s);
+  if (Math.abs(den) > 1e-9 * Math.sqrt(len2 * (s.x * s.x + s.y * s.y))) {
+    const ca = { x: c.x - a.x, y: c.y - a.y };
+    const t = cross(ca, s) / den, u = cross(ca, r) / den;
+    return t >= -EDGE_EPS && t <= 1 + EDGE_EPS && u >= -EDGE_EPS && u <= 1 + EDGE_EPS ? [Math.min(1, Math.max(0, t))] : [];
+  }
+  // parallel: the ends of the other segment that lie on this one split it
+  const out: number[] = [];
+  for (const p of [c, d]) {
+    const v = { x: p.x - a.x, y: p.y - a.y };
+    if (Math.abs(cross(r, v)) / Math.sqrt(len2) <= 1e-6) out.push((v.x * r.x + v.y * r.y) / len2);
+  }
+  return out.filter((t) => t > EDGE_EPS && t < 1 - EDGE_EPS);
+}
+
+/**
+ * The outer boundary of the walls of each level, as line pieces: every edge of a wall outline is cut
+ * where other outlines cross or touch it, and a piece stays only when the other side of it is not
+ * covered by another wall. Walls that cross, meet in a T or in a cross therefore show no inner lines.
+ */
+export function wallEdges(walls: Wall[], outlines: Map<string, Point[]> = wallOutlines(walls)): [Point, Point][] {
+  const out: [Point, Point][] = [];
+  const levels = new Map<string, Point[][]>();
+  for (const w of walls) {
+    if (w.start.x === w.end.x && w.start.y === w.end.y) continue;
+    levels.set(w.levelId, [...(levels.get(w.levelId) ?? []), outlines.get(w.id)!]);
+  }
+  for (const rings of levels.values()) {
+    const boxes = rings.map(boxOf);
+    const near = (i: number, j: number) => i !== j && boxes[i]!.minX <= boxes[j]!.maxX + 1 && boxes[j]!.minX <= boxes[i]!.maxX + 1
+      && boxes[i]!.minY <= boxes[j]!.maxY + 1 && boxes[j]!.minY <= boxes[i]!.maxY + 1;
+    rings.forEach((ring, i) => {
+      const others = rings.filter((_, j) => near(i, j));
+      const centre = { x: ring.reduce((s, p) => s + p.x, 0) / ring.length, y: ring.reduce((s, p) => s + p.y, 0) / ring.length };
+      for (let k = 0; k < ring.length; k++) {
+        const a = ring[k]!, b = ring[(k + 1) % ring.length]!;
+        const length = distance(a, b);
+        if (length < MIN_PIECE_MM) continue;
+        const ts = [0, 1];
+        for (const other of others) {
+          for (let m = 0; m < other.length; m++) ts.push(...touchParams(a, b, other[m]!, other[(m + 1) % other.length]!));
+        }
+        ts.sort((x, y) => x - y);
+        const normal = left(unit(a, b));
+        for (let n = 1; n < ts.length; n++) {
+          if ((ts[n]! - ts[n - 1]!) * length < MIN_PIECE_MM) continue;
+          const p = step(a, unit(a, b), ts[n - 1]! * length), q = step(a, unit(a, b), ts[n]! * length);
+          const mid = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
+          const away = (mid.x - centre.x) * normal.x + (mid.y - centre.y) * normal.y >= 0 ? 1 : -1;
+          const beside = step(mid, normal, away * SIDE_MM);
+          if (!others.some((o) => insidePolygon(beside, o))) out.push([p, q]);
+        }
+      }
+    });
+  }
+  return out;
+}

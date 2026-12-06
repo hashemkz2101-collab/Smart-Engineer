@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkModel, emptyModel, type BuildingModel, type Drawing, type Point } from "@smart-engineer/building-model";
 import {
-  wallOutline, wallOutlines, pickWall,
+  wallOutline, wallOutlines, wallEdges, pickWall,
   buildSheet, niceBarMetres, paperSize, type SheetOptions,
   CadError, HISTORY_LIMIT, gripsOf, selectInBox, applyInput, fieldsFor, liveValues, dimensionLine, replaceModel, transformDrawing, trim, applyCommand, boundsOf, createHistory, execute, finish, fit, gridStep,
   normaliseNumberText, ortho, parseCoordinate, parseLength, pick, redo, snap, toScreen, toWorld,
@@ -508,7 +508,7 @@ test("wall outline is the centre line widened by half the thickness, and it is p
   const sheet = buildSheet(model, sheetOpts);
   assert.equal(sheet.extentMm.width, 4000);
   assert.equal(sheet.extentMm.height, 200);
-  assert.ok(sheet.items.some((i) => i.kind === "path" && i.widthMm === 0.35 && i.d.endsWith("Z")));
+  assert.ok(sheet.items.some((i) => i.kind === "path" && i.widthMm === 0.35 && i.d.split("M").length === 5)); // four outline pieces
 });
 
 const rounded = (ring: Point[]) => ring.map((p) => P(Math.round(p.x * 1000) / 1000 + 0, Math.round(p.y * 1000) / 1000 + 0));
@@ -553,4 +553,27 @@ test("snap: the end and middle of a wall can be snapped to", () => {
   const opts = { toleranceMm: 100, objects: true, gridMm: null };
   assert.deepEqual(snap(m, P(3950, 40), opts), { point: P(4000, 0), kind: "endpoint" });
   assert.deepEqual(snap(m, P(2010, 30), opts), { point: P(2000, 0), kind: "midpoint" });
+});
+
+const edgeLength = (edges: [Point, Point][]) => Math.round(edges.reduce((sum, [a, b]) => sum + Math.hypot(b.x - a.x, b.y - a.y), 0));
+
+test("wall edges: only the outer boundary is left where walls meet or cross", () => {
+  // one wall: its four edges
+  assert.equal(edgeLength(wallEdges([wall("a")])), 8400);
+  // an L: the outline of the mitred corner, no line through the joint
+  const l = [wall("a", { start: P(0, 0), end: P(4000, 0) }), wall("b", { start: P(4000, 0), end: P(4000, 3000) })];
+  assert.equal(edgeLength(wallEdges(l)), 14400);
+  // four walls meeting in one point, and two walls crossing mid-span: the same plus-shaped outline
+  const arm = (id: string, x: number, y: number) => wall(id, { start: P(0, 0), end: P(x, y) });
+  const star = [arm("e", 1000, 0), arm("n", 0, 1000), arm("w", -1000, 0), arm("s", 0, -1000)];
+  assert.equal(edgeLength(wallEdges(star)), 8000);
+  const crossing = [wall("h", { start: P(-1000, 0), end: P(1000, 0) }), wall("v", { start: P(0, -1000), end: P(0, 1000) })];
+  assert.equal(edgeLength(wallEdges(crossing)), 8000);
+  // a T: the cut-back wall and the host leave no line along the host's face under the joint
+  const t = [wall("h", { start: P(0, 0), end: P(6000, 0) }), wall("t", { start: P(3000, 3000), end: P(3000, 0) })];
+  // host: 6000 + 5800 (top, minus the 200 under the joint) + 2 caps of 200; branch: 2 sides of 2900 + one cap of 200
+  assert.equal(edgeLength(wallEdges(t)), 12200 + 6000);
+  // walls on different levels do not hide each other
+  const apart = [wall("a"), wall("b", { levelId: "L2" })];
+  assert.equal(edgeLength(wallEdges(apart)), 16800);
 });
