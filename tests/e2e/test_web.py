@@ -194,6 +194,7 @@ def draw_and_save(page, screenshot: str) -> None:
     window_and_grips(page)
     autosave_draft(page)
     levels(page)
+    level_view(page)
     print_pdf(page)
     button(page, "بستن پروژه").click()
 
@@ -454,6 +455,42 @@ def levels(page) -> None:
     expect(names).to_have_count(1)
     button(page, "واگرد").click()  # undo brings the level back
     expect(names).to_have_count(2)
+    button(page, "ذخیره").click()
+    expect(page.get_by_test_id("save-state")).to_contain_text("بدون تغییر")
+
+
+def level_view(page) -> None:
+    """A level can be hidden and locked in the editor session; hidden drawings are not counted or picked."""
+    total = lambda: int(re.search(r"اجزا: (\d+) —", page.get_by_text(re.compile(r"اجزا: \d+ —")).inner_text()).group(1))  # noqa: E731
+    page.get_by_label("طبقه فعال: اول").check()
+    button(page, "خط").click()
+    type_points(page, "100,100", "@2,0")
+    base = total()
+    shown = page.get_by_label("نمایش طبقه: اول")
+    shown.uncheck()
+    expect(page.get_by_text(f"اجزا: {base - 1} —")).to_be_visible()
+    button(page, "خط").click()
+    type_points(page, "110,110")
+    expect(page.get_by_text("طبقه فعال پنهان است.")).to_be_visible()
+    shown.check()
+    expect(page.get_by_text(f"اجزا: {base} —")).to_be_visible()
+    # lock: the drawing can be selected but not deleted or changed
+    page.get_by_label("قفل طبقه: اول").check()
+    button(page, "انتخاب").click()
+    button(page, "نمایش کل").click()
+    at = screen_mapping(page)
+    page.mouse.move(*at(99, 101))
+    page.mouse.down()
+    page.mouse.move(*at(103, 99), steps=6)
+    page.mouse.up()
+    page.keyboard.press("Delete")
+    expect(page.get_by_text("طبقه این جزء قفل است.")).to_be_visible()
+    assert total() == base
+    page.get_by_label("قفل طبقه: اول").uncheck()
+    button(page, "پاک‌کردن").click()  # the focus is on the checkbox, so the Delete key would not reach the editor
+    expect(page.get_by_text(f"اجزا: {base - 1} —")).to_be_visible()
+    button(page, "واگرد").click()
+    expect(page.get_by_text(f"اجزا: {base} —")).to_be_visible()
     button(page, "ذخیره").click()
     expect(page.get_by_test_id("save-state")).to_contain_text("بدون تغییر")
 

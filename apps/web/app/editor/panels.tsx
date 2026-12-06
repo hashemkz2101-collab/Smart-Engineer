@@ -115,8 +115,8 @@ export function Layers({ model, active, hasSelection, onActive, run, newId }: {
   );
 }
 
-export function Levels({ model, active, onActive, run, reject, newId }: {
-  model: BuildingModel; active: string | null; onActive: (id: string | null) => void;
+export function Levels({ model, hidden, locked, onToggle, active, onActive, run, reject, newId }: {
+  model: BuildingModel; hidden: ReadonlySet<string>; locked: ReadonlySet<string>; onToggle: (id: string, kind: "hidden" | "locked") => void; active: string | null; onActive: (id: string | null) => void;
   run: (c: Command) => boolean; reject: (message: string) => void; newId: () => string;
 }) {
   const sorted = [...model.levels].sort((a, b) => a.elevationMm - b.elevationMm);
@@ -130,7 +130,7 @@ export function Levels({ model, active, onActive, run, reject, newId }: {
   return (
     <>
       <h2>طبقه‌ها</h2>
-      <p className="note">اجزای تازه روی طبقه فعال قرار می‌گیرند.</p>
+      <p className="note">اجزای تازه روی طبقه فعال قرار می‌گیرند. نمایش و قفل طبقه فقط در همین نشست ویرایشگر اعمال می‌شود و ذخیره نمی‌شود.</p>
       <ul className="levels">
         <li><label><input type="radio" name="level" aria-label="طبقه فعال: بدون طبقه" checked={active === null}
           onChange={() => onActive(null)} />بدون طبقه</label></li>
@@ -148,6 +148,10 @@ export function Levels({ model, active, onActive, run, reject, newId }: {
                 if (mm === null) { reject("عدد نامعتبر است."); e.target.value = metres(l.elevationMm); return; }
                 if (mm !== l.elevationMm && !run({ type: "updateLevel", id: l.id, changes: { elevationMm: mm } })) e.target.value = metres(l.elevationMm);
               }} /> m</label>
+            <label><input type="checkbox" aria-label={`نمایش طبقه: ${l.name}`} checked={!hidden.has(l.id)}
+              onChange={() => onToggle(l.id, "hidden")} />نمایش</label>
+            <label><input type="checkbox" aria-label={`قفل طبقه: ${l.name}`} checked={locked.has(l.id)}
+              onChange={() => onToggle(l.id, "locked")} />قفل</label>
             <button onClick={() => run({ type: "removeLevel", id: l.id })}>حذف طبقه</button>
           </li>
         ))}
