@@ -267,3 +267,40 @@ def test_text_that_cannot_be_kept_is_reported():
     assert report["notes"] == {"text_truncated": 1}
     assert [d.type for d in model.drawings] == ["line", "text"]
     assert len(model.drawings[1].text) == 500
+
+
+def _wall(id, x1, y1, x2, y2, level="g", thickness=200):
+    return {"id": id, "type": "wall", "levelId": level, "locked": False, "approval": "unapproved",
+            "start": p(x1, y1), "end": p(x2, y2), "thicknessMm": thickness, "heightMm": 3000}
+
+
+def _wall_polylines(*walls):
+    data = empty_model()
+    data["levels"] = [{"id": "g", "name": "G", "elevationMm": 0}, {"id": "u", "name": "U", "elevationMm": 3000}]
+    data["elements"] = list(walls)
+    _, primitives = convert.model_to_primitives(BuildingModel.model_validate(data))
+    return [x for x in primitives if x["layer"] == "SE-WALLS"]
+
+
+def test_walls_that_meet_are_exported_as_one_outline_without_inner_lines():
+    # an L is one closed outline with a mitred outer corner
+    (l_shape,) = _wall_polylines(_wall("a", 0, 0, 4000, 0), _wall("b", 4000, 0, 4000, 3000))
+    assert l_shape["closed"] is True
+    assert set(l_shape["points"]) == {(0, 100), (3900, 100), (3900, 3000), (4100, 3000), (4100, -100), (0, -100)}
+    # four walls meeting in one point, and two walls crossing: the same plus-shaped outline
+    star = _wall_polylines(_wall("e", 0, 0, 1000, 0), _wall("n", 0, 0, 0, 1000),
+                           _wall("w", 0, 0, -1000, 0), _wall("s", 0, 0, 0, -1000))
+    crossing = _wall_polylines(_wall("h", -1000, 0, 1000, 0), _wall("v", 0, -1000, 0, 1000))
+    for result in (star, crossing):
+        assert len(result) == 1 and result[0]["closed"] is True and len(result[0]["points"]) == 12
+        assert {abs(x) for x, _ in result[0]["points"]} == {100, 1000}
+    # a T is cut back to the face of the host wall: one outline of 8 corners
+    (tee,) = _wall_polylines(_wall("h", 0, 0, 6000, 0), _wall("t", 3000, 3000, 3000, 0))
+    assert len(tee["points"]) == 8 and (2900, 100) in tee["points"] and (3100, 100) in tee["points"]
+
+
+def test_separate_walls_and_walls_on_other_levels_stay_separate_outlines():
+    result = _wall_polylines(_wall("a", 0, 0, 4000, 0), _wall("b", 0, 5000, 4000, 5000))
+    assert [len(x["points"]) for x in result] == [4, 4] and all(x["closed"] for x in result)
+    over = _wall_polylines(_wall("a", 0, 0, 4000, 0), _wall("b", 0, 0, 4000, 0, level="u"))
+    assert len(over) == 2
