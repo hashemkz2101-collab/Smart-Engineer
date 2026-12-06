@@ -356,7 +356,7 @@ def print_pdf(page) -> None:
     button(page, "چاپ / PDF").click()
     dialog = page.get_by_role("dialog", name="چاپ و PDF")
     expect(dialog).to_be_visible()
-    page.evaluate("window.__printed = 0; window.print = () => { window.__printed += 1; }")
+    page.evaluate("window.__printed = 0; window.print = () => { window.__printed += 1; }; true")  # a bare function result would be called
     page.get_by_label("اندازه کاغذ").select_option("A3")
     page.get_by_label("جهت کاغذ").select_option("l")
     page.get_by_label("مقیاس چاپ").select_option("20")
