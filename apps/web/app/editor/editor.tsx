@@ -15,7 +15,7 @@ import { Canvas } from "./canvas";
 import { DynamicBox, type BoxField } from "./dynamic-box";
 import { DxfDialog } from "./dxf-dialog";
 import { PrintDialog } from "./print-dialog";
-import { Axes, Layers, Levels, Properties } from "./panels";
+import { Axes, Layers, Levels, Properties, Walls } from "./panels";
 import {
   FIELD_LABELS, HINTS, dxfErrorText, SNAP_LABELS, TOOL_GROUPS, TOOL_PARAMS, errorText, metres, parameterMm, type Param,
 } from "./labels";
@@ -47,7 +47,7 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
   const [pointer, setPointer] = useState<Point | null>(null);
   const [values, setValues] = useState<Values>({});
   const [params, setParams] = useState<Record<Param, string>>(
-    { distance: "0.5", filletRadius: "0.5", chamferFirst: "0.5", chamferSecond: "0.5", text: "", textHeight: "0.25", axisLabel: "" });
+    { distance: "0.5", filletRadius: "0.5", chamferFirst: "0.5", chamferSecond: "0.5", text: "", textHeight: "0.25", axisLabel: "", wallThickness: "0.2", wallHeight: "3" });
   const [first, setFirst] = useState<{ id: string; point: Point } | null>(null);
   const [anchor, setAnchor] = useState<Point | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -65,7 +65,10 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
     const drawings = real.drawings
       .filter((d) => !(d.levelId && hiddenLevels.has(d.levelId)))
       .map((d) => (d.levelId && lockedLevels.has(d.levelId) && !d.locked ? { ...d, locked: true } : d));
-    return { ...real, drawings };
+    const elements = real.elements
+      .filter((w) => !hiddenLevels.has(w.levelId))
+      .map((w) => (lockedLevels.has(w.levelId) && !w.locked ? { ...w, locked: true } : w));
+    return { ...real, drawings, elements };
   }, [real, hiddenLevels, lockedLevels]);
   const toggleLevel = (id: string, kind: "hidden" | "locked") => {
     const next = new Set(kind === "hidden" ? hiddenLevels : lockedLevels);
@@ -179,6 +182,10 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
   /** Ids that a command changes or removes; a drawing on a locked level may not be among them. */
   function touchesLockedLevel(command: Command): boolean {
     if (!lockedLevels.size) return false;
+    if (command.type === "updateWall" || command.type === "removeWall") {
+      const levelId = real.elements.find((w) => w.id === command.id)?.levelId;
+      return !!levelId && lockedLevels.has(levelId);
+    }
     const ids = "ids" in command ? command.ids : "id" in command && command.type === "edit" ? [command.id]
       : command.type === "replace" ? command.remove : [];
     return ids.some((id) => {
@@ -191,7 +198,8 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
 
   const context = (): ToolContext =>
     ({ layerId: layer.id, selection, newId, levelId: model.levels.some((l) => l.id === activeLevel) ? activeLevel : null, text: params.text, textHeightMm: parameterMm(params.textHeight) ?? undefined,
-      axisLabel: params.axisLabel, axisLabels: model.axes.map((a) => a.label) });
+      axisLabel: params.axisLabel, axisLabels: model.axes.map((a) => a.label),
+      wallThicknessMm: parameterMm(params.wallThickness) ?? undefined, wallHeightMm: parameterMm(params.wallHeight) ?? undefined });
 
   function apply(result: ToolResult) {
     setPoints(result.points);
@@ -219,6 +227,10 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
       if (params.text.trim() === "") return "متن را در کادر بنویسید.";
       if (params.text.length > MAX_TEXT_LENGTH) return `متن بیش از ${MAX_TEXT_LENGTH} نویسه است.`;
       if (!(parameterMm(params.textHeight) ?? 0)) return "ارتفاع حروف نامعتبر است.";
+    }
+    if (tool === "wall") {
+      if (!model.levels.some((l) => l.id === activeLevel)) return "برای کشیدن دیوار ابتدا یک طبقه بسازید و فعال کنید.";
+      if (!(parameterMm(params.wallThickness) ?? 0) || !(parameterMm(params.wallHeight) ?? 0)) return "ضخامت یا ارتفاع دیوار نامعتبر است.";
     }
     if (SELECTION_TOOLS.includes(tool)) return selection.length ? null : errorText("nothing_selected");
     if (activeLevel && hiddenLevels.has(activeLevel)) return "طبقه فعال پنهان است.";
@@ -516,6 +528,7 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
           <Axes model={model} run={run} />
           <Layers model={model} active={layer.id} hasSelection={selection.length > 0}
             onActive={setActiveLayer} run={run} newId={newId} />
+          <Walls model={model} run={run} reject={setStatus} />
           <Levels model={real} hidden={hiddenLevels} locked={lockedLevels} onToggle={toggleLevel} active={model.levels.some((l) => l.id === activeLevel) ? activeLevel : null}
             onActive={setActiveLevel} run={run} reject={setStatus} newId={newId} />
         </aside>

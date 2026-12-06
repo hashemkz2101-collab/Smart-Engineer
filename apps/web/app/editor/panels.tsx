@@ -161,6 +161,37 @@ export function Levels({ model, hidden, locked, onToggle, active, onActive, run,
   );
 }
 
+export function Walls({ model, run, reject }: {
+  model: BuildingModel; run: (c: Command) => boolean; reject: (message: string) => void;
+}) {
+  const size = (id: string, key: "thicknessMm" | "heightMm", current: number, input: HTMLInputElement) => {
+    const mm = toMm(input.value, false);
+    if (mm === null || mm <= 0) { reject("عدد نامعتبر است."); input.value = metres(current); return; }
+    if (mm !== current && !run({ type: "updateWall", id, changes: { [key]: mm } })) input.value = metres(current);
+  };
+  return (
+    <>
+      <h2>دیوارها</h2>
+      {model.elements.length === 0 && <p className="note">دیواری وجود ندارد. با ابزار «دیوار» روی طبقه فعال بکشید.</p>}
+      <ul className="walls">
+        {model.elements.map((w, i) => (
+          <li key={w.id}>
+            <span>دیوار {i + 1} — {metres(Math.hypot(w.end.x - w.start.x, w.end.y - w.start.y))} m — {model.levels.find((l) => l.id === w.levelId)?.name}
+              {w.approval === "approved" ? " — تاییدشده" : " — تاییدنشده"}</span>
+            <label>ضخامت <input className="elevation" aria-label="ضخامت دیوار (متر)" key={`t${w.thicknessMm}`} inputMode="decimal"
+              disabled={w.approval === "approved"} defaultValue={metres(w.thicknessMm)}
+              onBlur={(e) => size(w.id, "thicknessMm", w.thicknessMm, e.target)} /> m</label>
+            <label>ارتفاع <input className="elevation" aria-label="ارتفاع دیوار (متر)" key={`h${w.heightMm}`} inputMode="decimal"
+              disabled={w.approval === "approved"} defaultValue={metres(w.heightMm)}
+              onBlur={(e) => size(w.id, "heightMm", w.heightMm, e.target)} /> m</label>
+            <button onClick={() => run({ type: "removeWall", id: w.id })}>حذف دیوار</button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 export function Properties({ model, selection, run, reject }: {
   model: BuildingModel; selection: string[]; run: (c: Command) => void; reject: (message: string) => void;
 }) {

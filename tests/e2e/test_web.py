@@ -195,6 +195,7 @@ def draw_and_save(page, screenshot: str) -> None:
     autosave_draft(page)
     levels(page)
     level_view(page)
+    walls(page)
     print_pdf(page)
     button(page, "بستن پروژه").click()
 
@@ -493,6 +494,50 @@ def level_view(page) -> None:
     expect(page.get_by_text(f"اجزا: {base} —")).to_be_visible()
     button(page, "ذخیره").click()
     expect(page.get_by_test_id("save-state")).to_contain_text("بدون تغییر")
+
+
+def walls(page) -> None:
+    """Walls: drawn on the active level, chained, edited in the panel, hidden with their level, kept by the server."""
+    page.get_by_label("طبقه فعال: اول").check()
+    walls_on_canvas = page.get_by_test_id("wall")
+    expect(walls_on_canvas).to_have_count(0)
+    button(page, "دیوار").click()
+    canvas = page.get_by_test_id("canvas").bounding_box()
+    page.mouse.move(canvas["x"] + canvas["width"] / 2, canvas["y"] + canvas["height"] / 2)
+    page.get_by_test_id("dynamic").get_by_label("ضخامت دیوار", exact=True).fill("0.25")
+    type_points(page, "30,30", "@4,0", "@0,3")  # two chained walls
+    button(page, "انتخاب").click()
+    expect(walls_on_canvas).to_have_count(2)
+    thickness = page.get_by_label("ضخامت دیوار (متر)")
+    expect(thickness).to_have_count(2)
+    expect(thickness.nth(0)).to_have_value("0.250")
+    thickness.nth(0).fill("0.3")
+    thickness.nth(0).press("Tab")
+    expect(thickness.nth(0)).to_have_value("0.300")
+    thickness.nth(1).fill("abc")
+    thickness.nth(1).press("Tab")
+    expect(page.get_by_text("عدد نامعتبر است.")).to_be_visible()
+    button(page, "حذف دیوار").nth(1).click()
+    expect(walls_on_canvas).to_have_count(1)
+    button(page, "واگرد").click()
+    expect(walls_on_canvas).to_have_count(2)
+    page.get_by_label("نمایش طبقه: اول").uncheck()
+    expect(walls_on_canvas).to_have_count(0)
+    page.get_by_label("نمایش طبقه: اول").check()
+    expect(walls_on_canvas).to_have_count(2)
+    button(page, "ذخیره").click()
+    expect(page.get_by_test_id("save-state")).to_contain_text("بدون تغییر")
+    page.reload()
+    open_editor(page)
+    expect(walls_on_canvas).to_have_count(2)
+    expect(page.get_by_label("ضخامت دیوار (متر)").nth(0)).to_have_value("0.300")
+    # no level, no wall
+    button(page, "دیوار").click()
+    page.get_by_label("طبقه فعال: بدون طبقه").check()
+    type_points(page, "50,50", "@2,0")
+    expect(page.get_by_text("برای کشیدن دیوار ابتدا یک طبقه بسازید و فعال کنید.")).to_be_visible()
+    expect(walls_on_canvas).to_have_count(2)
+    button(page, "انتخاب").click()
 
 
 def axes_grid(page) -> None:

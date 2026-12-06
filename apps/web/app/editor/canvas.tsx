@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, ty
 import type { BuildingModel, Drawing, Point } from "@smart-engineer/building-model";
 import { metres } from "./labels";
 import {
-  POINT_TOOLS, curveBeziers, dimensionLine, gridStep, isVisible, pan, polar, sweepDeg, toScreen, toWorld, zoomAt,
+  POINT_TOOLS, curveBeziers, dimensionLine, gridStep, isVisible, pan, polar, sweepDeg, toScreen, toWorld, wallOutline, zoomAt,
   type Snap, type ToolName, type View,
 } from "@smart-engineer/cad-engine";
 
@@ -173,6 +173,10 @@ export function Canvas(props: Props) {
           </g>
         );
       })}
+      {model.elements.map((w) => (
+        <polygon key={w.id} className={w.approval === "approved" ? "wall approved" : "wall"} data-testid="wall"
+          points={list(wallOutline(w))} />
+      ))}
       {model.site.boundary && <polygon className="site" points={list(model.site.boundary)} />}
       {model.drawings.filter((d) => isVisible(model, d)).map((d) => shape(d, {
         fill: "none",
