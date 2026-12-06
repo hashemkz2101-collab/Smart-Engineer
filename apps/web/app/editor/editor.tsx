@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { MAX_TEXT_LENGTH, checkModel, upgradeModel, type Point } from "@smart-engineer/building-model";
 import { ApiError, type DraftOut, type ProjectDetail } from "@smart-engineer/api-client";
 import {
@@ -54,8 +54,25 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
   const area = useRef<HTMLDivElement>(null);
   const fitted = useRef(false);
 
-  const model = history.present;
-  const dirty = model !== saved;
+  const real = history.present;
+  const dirty = real !== saved;
+  // Level display and lock are view state of this editor: they are not stored in the model.
+  const [hiddenLevels, setHiddenLevels] = useState<ReadonlySet<string>>(new Set());
+  const [lockedLevels, setLockedLevels] = useState<ReadonlySet<string>>(new Set());
+  /** What the user sees and can pick: drawings of hidden levels are left out, those of locked levels are locked. */
+  const model = useMemo(() => {
+    if (!hiddenLevels.size && !lockedLevels.size) return real;
+    const drawings = real.drawings
+      .filter((d) => !(d.levelId && hiddenLevels.has(d.levelId)))
+      .map((d) => (d.levelId && lockedLevels.has(d.levelId) && !d.locked ? { ...d, locked: true } : d));
+    return { ...real, drawings };
+  }, [real, hiddenLevels, lockedLevels]);
+  const toggleLevel = (id: string, kind: "hidden" | "locked") => {
+    const next = new Set(kind === "hidden" ? hiddenLevels : lockedLevels);
+    if (!next.delete(id)) next.add(id);
+    (kind === "hidden" ? setHiddenLevels : setLockedLevels)(next);
+    if (kind === "hidden") setPicked((ids) => ids.filter((i) => real.drawings.find((d) => d.id === i)?.levelId !== id));
+  };
   const layer = model.layers.find((l) => l.id === activeLayer) ?? model.layers[0]!;
   const [gripDrag, setGripDrag] = useState<{ id: string; index: number } | null>(null);
   // Autosave: the unsaved state is kept on the server as a draft (not a version) so that closing
@@ -86,7 +103,7 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
       return;
     }
     if (saving) return;
-    const snapshot = model;
+    const snapshot = real;
     const timer = setTimeout(() => {
       if (checkModel(snapshot).length) return;
       api.saveDraft(project.id, version, snapshot)
@@ -94,7 +111,7 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
         .catch(() => setDraftState("پیش‌نویس ذخیره نشد"));
     }, AUTOSAVE_MS);
     return () => clearTimeout(timer);
-  }, [model, dirty, saving, version, draft, project.id]);
+  }, [real, dirty, saving, version, draft, project.id]);
 
   function restoreDraft() {
     if (!draft) return;
@@ -147,7 +164,9 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
   /** Builds and executes a command, showing why when it is not possible. */
   function attempt(make: () => Command): boolean {
     try {
-      setHistory(execute(history, make()));
+      const command = make();
+      if (touchesLockedLevel(command)) { setStatus("طبقه این جزء قفل است."); return false; }
+      setHistory(execute(history, command));
       setStatus("");
       return true;
     } catch (error) {
@@ -155,6 +174,17 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
       setStatus(errorText(error.code));
       return false;
     }
+  }
+
+  /** Ids that a command changes or removes; a drawing on a locked level may not be among them. */
+  function touchesLockedLevel(command: Command): boolean {
+    if (!lockedLevels.size) return false;
+    const ids = "ids" in command ? command.ids : "id" in command && command.type === "edit" ? [command.id]
+      : command.type === "replace" ? command.remove : [];
+    return ids.some((id) => {
+      const levelId = real.drawings.find((d) => d.id === id)?.levelId;
+      return !!levelId && lockedLevels.has(levelId);
+    });
   }
 
   const run = (command: Command) => attempt(() => command);
@@ -191,6 +221,8 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
       if (!(parameterMm(params.textHeight) ?? 0)) return "ارتفاع حروف نامعتبر است.";
     }
     if (SELECTION_TOOLS.includes(tool)) return selection.length ? null : errorText("nothing_selected");
+    if (activeLevel && hiddenLevels.has(activeLevel)) return "طبقه فعال پنهان است.";
+    if (activeLevel && lockedLevels.has(activeLevel) && !SELECTION_TOOLS.includes(tool)) return "طبقه فعال قفل است.";
     return !layer.visible && tool !== "site" && tool !== "axis" ? "لایه فعال پنهان است." : null;
   }
 
@@ -357,7 +389,7 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
 
   async function save() {
     if (saving || !dirty) return;
-    const snapshot = model;
+    const snapshot = real;
     const errors = checkModel(snapshot);
     if (errors.length) return setStatus(`مدل نامعتبر است: ${errors.join(", ")}`);
     setSaving(true);
@@ -484,7 +516,7 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
           <Axes model={model} run={run} />
           <Layers model={model} active={layer.id} hasSelection={selection.length > 0}
             onActive={setActiveLayer} run={run} newId={newId} />
-          <Levels model={model} active={model.levels.some((l) => l.id === activeLevel) ? activeLevel : null}
+          <Levels model={real} hidden={hiddenLevels} locked={lockedLevels} onToggle={toggleLevel} active={model.levels.some((l) => l.id === activeLevel) ? activeLevel : null}
             onActive={setActiveLevel} run={run} reject={setStatus} newId={newId} />
         </aside>
         <div className="canvas-area" ref={area}>
