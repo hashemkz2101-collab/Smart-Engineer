@@ -194,6 +194,7 @@ def draw_and_save(page, screenshot: str) -> None:
     window_and_grips(page)
     autosave_draft(page)
     levels(page)
+    print_pdf(page)
     button(page, "بستن پروژه").click()
 
 
@@ -348,6 +349,41 @@ def autosave_draft(page) -> None:
     open_editor(page)
     expect(page.get_by_text(f"اجزا: {before + 1} —")).to_be_visible()
     expect(banner).to_have_count(0)  # discarding removed it from the server
+
+
+def print_pdf(page) -> None:
+    """Print dialog: scale and paper decide the sheet; a model that does not fit cannot be printed; real PDF size."""
+    button(page, "چاپ / PDF").click()
+    dialog = page.get_by_role("dialog", name="چاپ و PDF")
+    expect(dialog).to_be_visible()
+    page.evaluate("window.__printed = 0; window.print = () => { window.__printed += 1; }")
+    page.get_by_label("اندازه کاغذ").select_option("A3")
+    page.get_by_label("جهت کاغذ").select_option("l")
+    page.get_by_label("مقیاس چاپ").select_option("20")
+    expect(dialog.get_by_role("alert")).to_contain_text("جا نمی‌شود")
+    expect(button(page, "چاپ / ذخیره PDF")).to_be_disabled()
+    page.get_by_label("مقیاس چاپ").select_option("auto")
+    expect(dialog.get_by_role("alert")).to_have_count(0)
+    expect(button(page, "چاپ / ذخیره PDF")).to_be_enabled()
+    page.get_by_label("مقیاس چاپ").select_option("1000")
+    expect(page.get_by_test_id("sheet-info")).to_contain_text("1:1000")
+    expect(page.get_by_test_id("sheet-preview")).to_have_attribute("data-scale", "1000")
+    button(page, "چاپ / ذخیره PDF").click()
+    assert page.evaluate("window.__printed") == 1
+    # what the printer receives: only the sheet, at the paper size
+    page.emulate_media(media="print")
+    sheet = page.get_by_test_id("sheet-print")
+    box = sheet.bounding_box()
+    assert abs(box["width"] - 420 / 25.4 * 96) < 1.5, box
+    assert abs(box["height"] - 297 / 25.4 * 96) < 1.5, box
+    expect(page.get_by_test_id("canvas")).to_be_hidden()
+    pdf = page.pdf(prefer_css_page_size=True, print_background=True)
+    boxes = re.findall(rb"/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]", pdf)
+    assert boxes, "no MediaBox in the PDF"
+    assert abs(float(boxes[0][0]) - 420 / 25.4 * 72) < 1.5 and abs(float(boxes[0][1]) - 297 / 25.4 * 72) < 1.5, boxes
+    page.emulate_media(media="screen")
+    button(page, "بستن").click()
+    expect(dialog).to_have_count(0)
 
 
 def levels(page) -> None:

@@ -14,6 +14,7 @@ import { api, message } from "../session";
 import { Canvas } from "./canvas";
 import { DynamicBox, type BoxField } from "./dynamic-box";
 import { DxfDialog } from "./dxf-dialog";
+import { PrintDialog } from "./print-dialog";
 import { Axes, Layers, Levels, Properties } from "./panels";
 import {
   FIELD_LABELS, HINTS, dxfErrorText, SNAP_LABELS, TOOL_GROUPS, TOOL_PARAMS, errorText, metres, parameterMm, type Param,
@@ -31,6 +32,7 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
   const [version, setVersion] = useState(project.current_version);
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [printing, setPrinting] = useState(false);
   const [tool, setToolName] = useState<ToolName>("select");
   const [points, setPoints] = useState<Point[]>([]);
   const [cursor, setCursor] = useState<Snap | null>(null);
@@ -467,6 +469,7 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
           <button onClick={() => void exportDxf()}>خروجی DXF</button>
           <button onClick={startImport}>ورود DXF</button>
         </span>
+        <button onClick={() => setPrinting(true)}>چاپ / PDF</button>
         <button className="save" disabled={saving || !dirty} onClick={() => void save()}>ذخیره</button>
       </header>
       {draft && (
@@ -502,6 +505,7 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
         <DxfDialog projectId={project.id} version={version} onClose={() => setImporting(false)}
           onApply={(next) => { setHistory((h) => replaceModel(h, next)); setStatus("اجزای فایل DXF افزوده شد؛ ذخیره کنید."); }} />
       )}
+      {printing && <PrintDialog model={model} title={project.name} onClose={() => setPrinting(false)} />}
       <footer>
         <form onSubmit={submitTyped}>
           <input aria-label="ورود مختصات" placeholder="x,y (متر)" dir="ltr" value={typed}

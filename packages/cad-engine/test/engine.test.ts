@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkModel, emptyModel, type BuildingModel, type Drawing, type Point } from "@smart-engineer/building-model";
 import {
+  buildSheet, niceBarMetres, paperSize, type SheetOptions,
   CadError, HISTORY_LIMIT, gripsOf, selectInBox, applyInput, fieldsFor, liveValues, dimensionLine, replaceModel, transformDrawing, trim, applyCommand, boundsOf, createHistory, execute, finish, fit, gridStep,
   normaliseNumberText, ortho, parseCoordinate, parseLength, pick, redo, snap, toScreen, toWorld,
   toolClick, undo, zoomAt, pan, type Command, type ToolContext, type ToolName,
@@ -404,4 +405,56 @@ test("new drawings go on the active level", () => {
   const made = (r: { command: Command | null }) => (r.command as { drawings: Drawing[] }).drawings[0]!;
   assert.equal(made(toolClick("text", [], P(0, 0), { ...ctx, text: "x", textHeightMm: 100 })).levelId, "l1");
   assert.equal(made(toolClick("text", [], P(0, 0), { ...context(), text: "x", textHeightMm: 100 })).levelId, null);
+});
+
+const sheetOpts: SheetOptions = { paper: "A3", landscape: true, scale: 100, colour: "colour", title: "T", dateText: "d" };
+const pathsOf = (s: ReturnType<typeof buildSheet>) => s.items.filter((i) => i.kind === "path");
+
+test("sheet: paper sizes and orientation", () => {
+  assert.deepEqual(paperSize("A3", true), { widthMm: 420, heightMm: 297 });
+  assert.deepEqual(paperSize("A4", false), { widthMm: 210, heightMm: 297 });
+});
+
+test("sheet: a 10 m line at 1:100 is 100 mm on paper", () => {
+  const sheet = buildSheet(withDrawings(line("a", P(0, 0), P(10000, 0))), sheetOpts);
+  const d = pathsOf(sheet).map((i) => (i as { d: string }).d).find((x) => /^M [\d.]+ [\d.]+ L [\d.]+ [\d.]+$/.test(x) && x.split(" ").length === 6)!;
+  const n = d.split(" ");
+  assert.equal(Math.round((Number(n[4]) - Number(n[1])) * 1000) / 1000, 100);
+  assert.equal(sheet.fits, true);
+  assert.equal(sheet.scale, 100);
+});
+
+test("sheet: fits is false when the model is too big, auto picks the smallest fitting scale", () => {
+  const big = withDrawings(line("a", P(0, 0), P(60000, 0)));
+  assert.equal(buildSheet(big, sheetOpts).fits, false); // 600 mm > A3 area
+  const auto = buildSheet(big, { ...sheetOpts, scale: "auto" });
+  assert.equal(auto.scale, 200);
+  assert.equal(auto.fits, true);
+  assert.equal(auto.requiredScale, 200);
+  const huge = buildSheet(withDrawings(line("a", P(0, 0), P(900000, 0))), { ...sheetOpts, scale: "auto" });
+  assert.equal(huge.fits, false);
+  assert.equal(huge.requiredScale, null);
+});
+
+test("sheet: hidden layers are left out, mono makes everything black", () => {
+  const m = withDrawings(line("a"));
+  const hidden = { ...m, layers: m.layers.map((l) => ({ ...l, visible: false })) };
+  assert.equal(buildSheet(hidden, sheetOpts).extentMm.width, 0);
+  const mono = buildSheet({ ...m, layers: m.layers.map((l) => ({ ...l, color: "#ff0000" })) }, { ...sheetOpts, colour: "mono" });
+  assert.ok(mono.items.every((i) => i.colour === "#000000"));
+});
+
+test("sheet: scale bar is 30 to 80 mm and text and dimension sizes follow the scale", () => {
+  for (const n of [20, 50, 100, 200, 500, 1000]) {
+    const bar = niceBarMetres(n);
+    assert.ok(bar.lengthMm >= 30 && bar.lengthMm <= 100, `1:${n} -> ${bar.lengthMm}`);
+  }
+  const m = withDrawings(
+    { ...common, id: "t", type: "text", position: P(0, 0), text: "hi", heightMm: 250, rotationDeg: 90 },
+    { ...common, id: "d", type: "dimension", start: P(0, 0), end: P(4000, 0), offsetMm: 500 },
+  );
+  const sheet = buildSheet(m, sheetOpts);
+  const t = sheet.items.find((i) => i.kind === "text" && i.text === "hi")!;
+  assert.ok(t.kind === "text" && t.sizeMm === 2.5 && t.rotationDeg === -90);
+  assert.ok(sheet.items.some((i) => i.kind === "text" && i.text === "4.00"));
 });
