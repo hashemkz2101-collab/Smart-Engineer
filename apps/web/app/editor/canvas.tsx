@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type SVGAttributes } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type SVGAttributes } from "react";
 import type { BuildingModel, Drawing, Point } from "@smart-engineer/building-model";
 import { metres } from "./labels";
 import {
-  POINT_TOOLS, curveBeziers, dimensionLine, gridStep, isVisible, pan, polar, sweepDeg, toScreen, toWorld, wallOutline, zoomAt,
+  POINT_TOOLS, curveBeziers, dimensionLine, gridStep, isVisible, pan, polar, sweepDeg, toScreen, toWorld, wallOutlines, zoomAt,
   type Snap, type ToolName, type View,
 } from "@smart-engineer/cad-engine";
 
@@ -96,6 +96,7 @@ export function Canvas(props: Props) {
   }
 
   const s = (p: Point) => toScreen(view, p);
+  const outlines = useMemo(() => wallOutlines(model.elements), [model.elements]);
   const list = (ps: Point[]) => ps.map((p) => { const q = s(p); return `${q.x},${q.y}`; }).join(" ");
 
   function shape(d: Drawing, common: SVGAttributes<SVGElement>, key: string) {
@@ -174,8 +175,8 @@ export function Canvas(props: Props) {
         );
       })}
       {model.elements.map((w) => (
-        <polygon key={w.id} className={w.approval === "approved" ? "wall approved" : "wall"} data-testid="wall"
-          points={list(wallOutline(w))} />
+        <polygon key={w.id} className={`wall${w.approval === "approved" ? " approved" : ""}${selection.has(w.id) ? " selected" : ""}`}
+          data-testid="wall" points={list(outlines.get(w.id) ?? [])} />
       ))}
       {model.site.boundary && <polygon className="site" points={list(model.site.boundary)} />}
       {model.drawings.filter((d) => isVisible(model, d)).map((d) => shape(d, {

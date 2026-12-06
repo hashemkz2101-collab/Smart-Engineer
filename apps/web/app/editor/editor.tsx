@@ -6,7 +6,7 @@ import { ApiError, type DraftOut, type ProjectDetail } from "@smart-engineer/api
 import {
   CadError, MULTI_POINT_TOOLS, POINT_TOOLS, SELECTION_TOOLS, applyCommand, applyInput, boundsOf, corner,
   createHistory, execute, extend, fieldsFor, finish, fit, gridStep, isVisible, liveValues, offset,
-  gripsOf, moveGrip, ortho, parseCoordinate, parseLength, pick, redo, replaceModel, selectInBox, snap, toScreen, toolClick, trim, undo, zoomAt,
+  gripsOf, moveGrip, ortho, parseCoordinate, parseLength, pick, pickWall, redo, replaceModel, selectInBox, snap, toScreen, toolClick, trim, undo, zoomAt,
   type Command, type Field, type History, type Snap, type ToolContext, type ToolName, type ToolResult,
   type Transform, type Values, type View,
 } from "@smart-engineer/cad-engine";
@@ -130,6 +130,8 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
   }
 
   const selection = picked.filter((id) => model.drawings.some((d) => d.id === id && isVisible(model, d)));
+  /** a wall is selected on its own: by a click on the canvas or a click in the wall list */
+  const selectedWall = picked.length === 1 ? model.elements.find((w) => w.id === picked[0]) ?? null : null;
 
   const fitAll = useCallback((width: number, height: number) => {
     setView(fit(boundsOf(model.drawings, [...(model.site.boundary ?? []), ...model.axes.flatMap((a) => [a.start, a.end])]), width, height));
@@ -301,7 +303,12 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
     leaveBox();
     if (tool !== "select") return pickObject(world);
     const hit = pick(model, world, 8 / view.scale);
-    if (!hit) { if (!additive) setPicked([]); return; }
+    if (!hit) {
+      const wall = pickWall(model, world, 8 / view.scale);
+      if (wall) return setPicked([wall.id]);
+      if (!additive) setPicked([]);
+      return;
+    }
     if (!additive) setPicked([hit.id]);
     else setPicked(selection.includes(hit.id) ? selection.filter((id) => id !== hit.id) : [...selection, hit.id]);
   }
@@ -449,7 +456,8 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
     if (!dirty || window.confirm("تغییرات ذخیره‌نشده از بین می‌رود. پروژه بسته شود؟")) onClose();
   }
 
-  const remove = () => run({ type: "remove", ids: selection });
+  const remove = () => (selection.length ? run({ type: "remove", ids: selection })
+    : selectedWall ? run({ type: "removeWall", id: selectedWall.id }) : false);
 
   // re-subscribed on every render so the handler always sees current state
   useEffect(() => {
@@ -470,7 +478,7 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
       else if (command && e.code === "KeyY") { e.preventDefault(); setHistory(redo); }
       else if (e.key === "Escape") { setGripDrag(null); if (points.length || first) reset(); else { setPicked([]); setTool("select"); } }
       else if (e.key === "Enter" && !(e.target as HTMLElement).closest("button")) apply(finish(tool, points, context()));
-      else if (e.key === "Delete" && selection.length) remove();
+      else if (e.key === "Delete" && (selection.length || selectedWall)) remove();
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
@@ -500,7 +508,7 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
             onClick={() => apply(finish(tool, points, context()))}>اتمام</button>
           <button disabled={!selection.length} onClick={() => mirror("x")}>قرینه افقی</button>
           <button disabled={!selection.length} onClick={() => mirror("y")}>قرینه عمودی</button>
-          <button disabled={!selection.length} onClick={remove}>پاک‌کردن</button>
+          <button disabled={!selection.length && !selectedWall} onClick={remove}>پاک‌کردن</button>
           <button disabled={!history.past.length} onClick={() => setHistory(undo)}>واگرد</button>
           <button disabled={!history.future.length} onClick={() => setHistory(redo)}>ازنو</button>
         </span>
@@ -528,13 +536,13 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
           <Axes model={model} run={run} />
           <Layers model={model} active={layer.id} hasSelection={selection.length > 0}
             onActive={setActiveLayer} run={run} newId={newId} />
-          <Walls model={model} run={run} reject={setStatus} />
+          <Walls model={model} run={run} reject={setStatus} selected={selectedWall?.id ?? null} onSelect={(id) => setPicked([id])} />
           <Levels model={real} hidden={hiddenLevels} locked={lockedLevels} onToggle={toggleLevel} active={model.levels.some((l) => l.id === activeLevel) ? activeLevel : null}
             onActive={setActiveLevel} run={run} reject={setStatus} newId={newId} />
         </aside>
         <div className="canvas-area" ref={area}>
           <Canvas model={model} view={view} size={size} tool={tool} preview={preview()} cursor={cursor}
-            selection={new Set(selection)} showGrid={options.grid} onView={setView}
+            selection={new Set([...selection, ...(selectedWall ? [selectedWall.id] : [])])} showGrid={options.grid} onView={setView}
             onMove={onMove} onPick={onPick} onOpen={onOpen} onBox={onBox} grips={grips}
             gripActive={gripDrag !== null} onGripStart={(index) => gripTarget && setGripDrag({ id: gripTarget.id, index })} onGripEnd={onGripEnd} />
           {pointer && boxFields.length > 0 && (

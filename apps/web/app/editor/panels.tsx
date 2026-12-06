@@ -161,8 +161,9 @@ export function Levels({ model, hidden, locked, onToggle, active, onActive, run,
   );
 }
 
-export function Walls({ model, run, reject }: {
+export function Walls({ model, run, reject, selected, onSelect }: {
   model: BuildingModel; run: (c: Command) => boolean; reject: (message: string) => void;
+  selected: string | null; onSelect: (id: string) => void;
 }) {
   const size = (id: string, key: "thicknessMm" | "heightMm", current: number, input: HTMLInputElement) => {
     const mm = toMm(input.value, false);
@@ -175,8 +176,9 @@ export function Walls({ model, run, reject }: {
       {model.elements.length === 0 && <p className="note">دیواری وجود ندارد. با ابزار «دیوار» روی طبقه فعال بکشید.</p>}
       <ul className="walls">
         {model.elements.map((w, i) => (
-          <li key={w.id}>
-            <span>دیوار {i + 1} — {metres(Math.hypot(w.end.x - w.start.x, w.end.y - w.start.y))} m — {model.levels.find((l) => l.id === w.levelId)?.name}
+          <li key={w.id} className={selected === w.id ? "selected" : undefined} data-selected={selected === w.id}>
+            <span role="button" tabIndex={0} aria-label={`انتخاب دیوار ${i + 1}`} onClick={() => onSelect(w.id)}
+              onKeyDown={(e) => e.key === "Enter" && onSelect(w.id)}>دیوار {i + 1} — {metres(Math.hypot(w.end.x - w.start.x, w.end.y - w.start.y))} m — {model.levels.find((l) => l.id === w.levelId)?.name}
               {w.approval === "approved" ? " — تاییدشده" : " — تاییدنشده"}</span>
             <label>ضخامت <input className="elevation" aria-label="ضخامت دیوار (متر)" key={`t${w.thicknessMm}`} inputMode="decimal"
               disabled={w.approval === "approved"} defaultValue={metres(w.thicknessMm)}

@@ -1,6 +1,7 @@
 import type { BuildingModel, Drawing, Point } from "@smart-engineer/building-model";
 import { boundsOf, isVisible } from "./geometry.js";
-import { dimensionLine, distance, polar, primitives, wallOutline, DEG } from "./primitives.js";
+import { dimensionLine, distance, polar, primitives, DEG } from "./primitives.js";
+import { wallOutlines } from "./walls.js";
 
 /** Paper sizes in millimetres, portrait (short side first). */
 export const PAPER_SIZES = {
@@ -57,7 +58,7 @@ export function paperSize(paper: PaperName, landscape: boolean): { widthMm: numb
 /** Things that are drawn on the sheet: visible drawings, the site boundary and the axes. */
 function extentOf(m: BuildingModel) {
   const extra: Point[] = [...(m.site.boundary ?? []), ...m.axes.flatMap((a) => [a.start, a.end]),
-    ...m.elements.flatMap(wallOutline)];
+    ...[...wallOutlines(m.elements).values()].flat()];
   return boundsOf(m.drawings.filter((d) => isVisible(m, d)), extra);
 }
 
@@ -103,8 +104,8 @@ export function buildSheet(m: BuildingModel, o: SheetOptions): Sheet {
   }
 
   // walls: their outline, as built (thickness in model millimetres)
-  for (const w of m.elements) {
-    path(`M ${wallOutline(w).map((p) => pt(at(p))).join(" L ")} Z`, BLACK, 0.35);
+  for (const ring of wallOutlines(m.elements).values()) {
+    path(`M ${ring.map((p) => pt(at(p))).join(" L ")} Z`, BLACK, 0.35);
   }
 
   // axes with their bubbles
