@@ -92,8 +92,9 @@ li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0
 }
 .editor .sheet-preview svg { position: static; display: block; width: 100%; height: auto; touch-action: auto; }
 
-.wall { fill: rgba(200, 200, 200, 0.35); stroke: #c9ced3; stroke-width: 1.2; }
-.wall.approved { fill: rgba(95, 191, 131, 0.35); stroke: #5fbf83; }
+.wall { fill: rgba(200, 200, 200, 0.35); stroke: none; }
+.wall-edges { fill: none; stroke: #c9ced3; stroke-width: 1.2; pointer-events: none; }
+.wall.approved { fill: rgba(95, 191, 131, 0.35); }
 .wall.selected { stroke: #4cc2ff; stroke-width: 2.5; fill: rgba(76, 194, 255, 0.25); }
 .walls li.selected { outline: 1px solid #4cc2ff; }
 .walls li > span[role="button"] { cursor: pointer; display: block; }
