@@ -74,7 +74,7 @@ def test_blocks_units_and_unsupported_entities():
     assert next(x.name for x in result.layers if x.id == line["layerId"]) == "A"
     assert report["skipped"] == {}
     hello = next(d for d in dump(result) if d["type"] == "text")
-    assert (hello["text"], hello["heightMm"], hello["position"]) == ("hello", 1000, {"x": 0, "y": 0})  # ezdxf: height 1 unit = 1 m
+    assert (hello["text"], hello["heightMm"], hello["position"]) == ("hello", 2500, {"x": 0, "y": 0})  # ezdxf default text height is 2.5 units (m here)
 
 
 def test_mirrored_block_and_bulged_polyline():
