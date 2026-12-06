@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkModel, emptyModel, type BuildingModel, type Drawing, type Point } from "@smart-engineer/building-model";
 import {
+  wallOutline,
   buildSheet, niceBarMetres, paperSize, type SheetOptions,
   CadError, HISTORY_LIMIT, gripsOf, selectInBox, applyInput, fieldsFor, liveValues, dimensionLine, replaceModel, transformDrawing, trim, applyCommand, boundsOf, createHistory, execute, finish, fit, gridStep,
   normaliseNumberText, ortho, parseCoordinate, parseLength, pick, redo, snap, toScreen, toWorld,
@@ -457,4 +458,55 @@ test("sheet: scale bar is 30 to 80 mm and text and dimension sizes follow the sc
   const t = sheet.items.find((i) => i.kind === "text" && i.text === "hi")!;
   assert.ok(t.kind === "text" && t.sizeMm === 2.5 && t.rotationDeg === -90);
   assert.ok(sheet.items.some((i) => i.kind === "text" && i.text === "4.00"));
+});
+
+const wallModel = (): BuildingModel => ({ ...emptyModel(), levels: [{ id: "L1", name: "همکف", elevationMm: 0 }] });
+const wall = (id: string, over: Partial<import("@smart-engineer/building-model").Wall> = {}): import("@smart-engineer/building-model").Wall =>
+  ({ id, type: "wall", levelId: "L1", locked: false, approval: "unapproved", start: P(0, 0), end: P(4000, 0), thicknessMm: 200, heightMm: 3000, ...over });
+
+test("walls: add, edit and remove follow the rules", () => {
+  const m = applyCommand(wallModel(), { type: "addWall", wall: wall("w1") });
+  assert.equal(m.elements.length, 1);
+  assert.deepEqual(checkModel(m), []);
+  const thicker = applyCommand(m, { type: "updateWall", id: "w1", changes: { thicknessMm: 300 } });
+  assert.equal(thicker.elements[0]!.thicknessMm, 300);
+  assert.equal(applyCommand(thicker, { type: "removeWall", id: "w1" }).elements.length, 0);
+  assert.throws(() => applyCommand(m, { type: "addWall", wall: wall("w1") }), code("duplicate_id"));
+  assert.throws(() => applyCommand(m, { type: "addWall", wall: wall("w2", { levelId: "nope" }) }), code("unknown_level"));
+  assert.throws(() => applyCommand(m, { type: "addWall", wall: wall("w2", { end: P(0, 0) }) }), code("zero_length_wall"));
+  assert.throws(() => applyCommand(m, { type: "addWall", wall: wall("w2", { thicknessMm: 0 }) }), code("invalid_wall_size"));
+  assert.throws(() => applyCommand(m, { type: "addWall", wall: wall("w2", { heightMm: 10.5 }) }), code("invalid_wall_size"));
+  assert.throws(() => applyCommand(m, { type: "addWall", wall: wall("w2", { approval: "approved" }) }), code("approval_not_allowed"));
+  assert.throws(() => applyCommand(m, { type: "updateWall", id: "zz", changes: { heightMm: 1 } }), code("unknown_wall"));
+  // an approved wall (held by the server) and a locked wall cannot be edited
+  const held = { ...m, elements: [wall("a", { approval: "approved" }), wall("l", { locked: true })] };
+  assert.throws(() => applyCommand(held, { type: "updateWall", id: "a", changes: { heightMm: 1 } }), code("wall_approved"));
+  assert.throws(() => applyCommand(held, { type: "removeWall", id: "l" }), code("drawing_locked"));
+  // a level that holds a wall cannot be removed
+  assert.throws(() => applyCommand(m, { type: "removeLevel", id: "L1" }), code("level_not_empty"));
+});
+
+test("wall tool: chained walls on the active level with the given size, nothing without a level", () => {
+  const ctx = { ...context(), levelId: "L1", wallThicknessMm: 200, wallHeightMm: 3000 };
+  const first = toolClick("wall", [], P(0, 0), ctx);
+  assert.equal(first.command, null);
+  const second = toolClick("wall", first.points, P(4000, 0), ctx);
+  assert.deepEqual(second.points, [P(4000, 0)]); // chained: the end is the next start
+  assert.ok(second.command && second.command.type === "addWall");
+  const w = (second.command as Extract<Command, { type: "addWall" }>).wall;
+  assert.deepEqual([w.start, w.end, w.levelId, w.approval, w.thicknessMm, w.heightMm], [P(0, 0), P(4000, 0), "L1", "unapproved", 200, 3000]);
+  const third = toolClick("wall", second.points, P(4000, 3000), ctx);
+  assert.deepEqual((third.command as Extract<Command, { type: "addWall" }>).wall.start, P(4000, 0));
+  assert.equal(toolClick("wall", first.points, P(4000, 0), { ...ctx, levelId: null }).command, null);
+  assert.equal(toolClick("wall", first.points, P(4000, 0), { ...ctx, wallThicknessMm: undefined }).command, null);
+});
+
+test("wall outline is the centre line widened by half the thickness, and it is printed", () => {
+  const w = wall("w", { start: P(0, 0), end: P(4000, 0), thicknessMm: 200 });
+  assert.deepEqual(wallOutline(w), [P(0, 100), P(4000, 100), P(4000, -100), P(0, -100)]);
+  const model = { ...wallModel(), elements: [w] };
+  const sheet = buildSheet(model, sheetOpts);
+  assert.equal(sheet.extentMm.width, 4000);
+  assert.equal(sheet.extentMm.height, 200);
+  assert.ok(sheet.items.some((i) => i.kind === "path" && i.widthMm === 0.35 && i.d.endsWith("Z")));
 });

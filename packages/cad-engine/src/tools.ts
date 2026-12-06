@@ -5,13 +5,13 @@ import { angleOf, circumcircle, distance, roundPoint, samePoint, sweepDeg } from
 
 export type ToolName =
   | "select" | "pan" | "line" | "polyline" | "rectangle" | "circle" | "arc" | "arcCenter" | "curve" | "site"
-  | "text" | "dimension" | "axis"
+  | "text" | "dimension" | "axis" | "wall"
   | "move" | "copy" | "rotate" | "scale"
   | "offset" | "trim" | "extend" | "fillet" | "chamfer";
 
 /** Tools that pick points; the others pick objects. */
 export const POINT_TOOLS: ToolName[] =
-  ["line", "polyline", "rectangle", "circle", "arc", "arcCenter", "curve", "site", "text", "dimension", "axis", "move", "copy", "rotate", "scale"];
+  ["line", "polyline", "rectangle", "circle", "arc", "arcCenter", "curve", "site", "text", "dimension", "axis", "wall", "move", "copy", "rotate", "scale"];
 export const SELECTION_TOOLS: ToolName[] = ["move", "copy", "rotate", "scale"];
 export const MULTI_POINT_TOOLS: ToolName[] = ["polyline", "curve", "site"];
 
@@ -22,6 +22,8 @@ export interface ToolContext {
   levelId?: string | null;
   /** the axis tool: a typed label (empty: the next free one) and the labels already in use */
   axisLabel?: string; axisLabels?: string[];
+  /** the wall tool: thickness and height in millimetres (the level comes from levelId) */
+  wallThicknessMm?: number; wallHeightMm?: number;
 }
 export interface ToolResult { points: Point[]; command: Command | null }
 
@@ -51,6 +53,12 @@ export function toolClick(tool: ToolName, points: Point[], p: Point, ctx: ToolCo
     const vertical = Math.abs(p.y - first.y) >= Math.abs(p.x - first.x);
     const label = (ctx.axisLabel ?? "").trim() || nextAxisLabel(ctx.axisLabels ?? [], vertical ? "number" : "letter");
     return { points: [], command: { type: "addAxis", axis: { id: ctx.newId(), label, start: first, end: p } } };
+  }
+  if (tool === "wall") { // chained like a line; a wall belongs to the active level and starts unapproved
+    if (!first) return next;
+    if (!ctx.levelId || !(ctx.wallThicknessMm! > 0) || !(ctx.wallHeightMm! > 0)) return idle;
+    return { points: [p], command: { type: "addWall", wall: { id: ctx.newId(), type: "wall", levelId: ctx.levelId,
+      locked: false, approval: "unapproved", start: last!, end: p, thicknessMm: ctx.wallThicknessMm!, heightMm: ctx.wallHeightMm! } } };
   }
   if (MULTI_POINT_TOOLS.includes(tool)) {
     // clicking the first point again closes the shape

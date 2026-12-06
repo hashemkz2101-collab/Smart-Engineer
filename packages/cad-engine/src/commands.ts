@@ -1,6 +1,6 @@
 import {
-  MAX_AXES, MAX_COORD_MM, MAX_DRAWINGS, MAX_LAYERS, MAX_LEVELS, axisKey, drawingError, isValidAxis, validatePolygon, GeometryError,
-  type Axis, type BuildingModel, type Drawing, type Layer, type Level, type Point,
+  MAX_AXES, MAX_COORD_MM, MAX_DRAWINGS, MAX_ELEMENTS, MAX_LAYERS, MAX_LEVELS, axisKey, isValidPoint, drawingError, isValidAxis, validatePolygon, GeometryError,
+  type Axis, type BuildingModel, type Drawing, type Layer, type Level, type Point, type Wall,
 } from "@smart-engineer/building-model";
 import { transformDrawing, type Transform } from "./geometry.js";
 import { normaliseDeg } from "./primitives.js";
@@ -51,7 +51,10 @@ export type Command =
   | { type: "addLevel"; level: Level }
   | { type: "updateLevel"; id: string; changes: Partial<Omit<Level, "id">> }
   | { type: "removeLevel"; id: string }
-  | { type: "setDrawingLevel"; ids: string[]; levelId: string | null };
+  | { type: "setDrawingLevel"; ids: string[]; levelId: string | null }
+  | { type: "addWall"; wall: Wall }
+  | { type: "updateWall"; id: string; changes: { thicknessMm?: number; heightMm?: number } }
+  | { type: "removeWall"; id: string };
 
 export class CadError extends Error {
   readonly code: string;
@@ -68,6 +71,24 @@ function levelOf(m: BuildingModel, id: string): Level {
   const level = m.levels.find((l) => l.id === id);
   if (!level) throw new CadError("unknown_level");
   return level;
+}
+
+/** A wall as the client may create it: unapproved, on an existing level, with a length and a size. */
+function checkedWall(m: BuildingModel, w: Wall): Wall {
+  levelOf(m, w.levelId);
+  if (w.approval !== "unapproved") throw new CadError("approval_not_allowed");
+  if (!isValidPoint(w.start) || !isValidPoint(w.end)) throw new CadError("invalid_coordinate");
+  if (w.start.x === w.end.x && w.start.y === w.end.y) throw new CadError("zero_length_wall");
+  const size = (v: number) => Number.isInteger(v) && v > 0 && v <= MAX_COORD_MM;
+  if (!size(w.thicknessMm) || !size(w.heightMm)) throw new CadError("invalid_wall_size");
+  return w;
+}
+
+function wallOf(m: BuildingModel, id: string): Wall {
+  const wall = m.elements.find((e) => e.id === id);
+  if (!wall) throw new CadError("unknown_wall");
+  if (wall.locked) throw new CadError("drawing_locked");
+  return wall;
 }
 
 const levelKey = (name: string) => name.trim().toLowerCase();
@@ -216,6 +237,21 @@ export function applyCommand(m: BuildingModel, c: Command): BuildingModel {
       const ids = new Set(c.ids);
       return { ...m, drawings: m.drawings.map((d) => (ids.has(d.id) ? { ...d, levelId: c.levelId } : d)) };
     }
+    case "addWall": {
+      if (m.elements.length >= MAX_ELEMENTS) throw new CadError("too_many_elements");
+      const ids = [...m.levels, ...m.elements, ...m.layers, ...m.drawings, ...m.axes].map((i) => i.id);
+      if (ids.includes(c.wall.id)) throw new CadError("duplicate_id");
+      return { ...m, elements: [...m.elements, checkedWall(m, c.wall)] };
+    }
+    case "updateWall": {
+      const target = wallOf(m, c.id);
+      if (target.approval === "approved") throw new CadError("wall_approved");
+      const next = checkedWall(m, { ...target, ...c.changes });
+      return { ...m, elements: m.elements.map((e) => (e.id === c.id ? next : e)) };
+    }
+    case "removeWall":
+      wallOf(m, c.id);
+      return { ...m, elements: m.elements.filter((e) => e.id !== c.id) };
     case "setDrawingLayer": {
       editable(m, c.ids);
       editableLayer(m, c.layerId);

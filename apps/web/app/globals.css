@@ -91,3 +91,6 @@ li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0
   html, body { background: #fff !important; margin: 0; }
 }
 .editor .sheet-preview svg { position: static; display: block; width: 100%; height: auto; touch-action: auto; }
+
+.wall { fill: rgba(200, 200, 200, 0.35); stroke: #c9ced3; stroke-width: 1.2; }
+.wall.approved { fill: rgba(95, 191, 131, 0.35); stroke: #5fbf83; }

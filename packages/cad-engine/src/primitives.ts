@@ -1,4 +1,4 @@
-import type { DimensionDrawing, Drawing, Point } from "@smart-engineer/building-model";
+import type { DimensionDrawing, Drawing, Point, Wall } from "@smart-engineer/building-model";
 
 /** Pure analytic geometry in millimetres (floating point). */
 export const DEG = Math.PI / 180;
@@ -71,6 +71,17 @@ export function dimensionLine(d: DimensionDrawing): { a: Point; b: Point; length
   // the left of the direction start -> end is (-uy, ux)
   const shift = (p: Point): Point => roundPoint({ x: p.x - uy * d.offsetMm, y: p.y + ux * d.offsetMm });
   return { a: shift(d.start), b: shift(d.end), lengthMm, ux, uy };
+}
+
+/** The four corners of a wall seen from above: the centre line widened by half the thickness on each side. */
+export function wallOutline(w: Wall): Point[] {
+  const length = distance(w.start, w.end);
+  const nx = (-(w.end.y - w.start.y) / length) * (w.thicknessMm / 2);
+  const ny = ((w.end.x - w.start.x) / length) * (w.thicknessMm / 2);
+  return [
+    { x: w.start.x + nx, y: w.start.y + ny }, { x: w.end.x + nx, y: w.end.y + ny },
+    { x: w.end.x - nx, y: w.end.y - ny }, { x: w.start.x - nx, y: w.start.y - ny },
+  ];
 }
 
 export function primitives(d: Drawing): Primitive[] {
