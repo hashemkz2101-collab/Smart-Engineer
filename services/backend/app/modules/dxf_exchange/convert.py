@@ -10,7 +10,7 @@ from collections import Counter
 
 from app.modules.building_model.geometry import MAX_COORD_MM
 from app.modules.building_model.schema import (
-    MAX_DRAWINGS, MAX_LAYERS, MAX_POLYLINE_POINTS, BuildingModel, check_model,
+    MAX_DRAWINGS, MAX_LAYERS, MAX_POLYLINE_POINTS, MAX_TEXT_LENGTH, BuildingModel, check_model,
 )
 
 UNIT_MM = {"mm": 1.0, "cm": 10.0, "dm": 100.0, "m": 1000.0, "in": 25.4, "ft": 304.8}
@@ -283,6 +283,30 @@ class _Importer:
             if start != end:
                 self.add(layer, {"type": "line", "start": start, "end": end})
 
+    def text(self, layer: str, item: dict, mirrored: bool):
+        """TEXT and MTEXT as one line of text anchored at its lower-left corner (a drawing is never guessed at)."""
+        if mirrored:
+            raise DxfError("mirrored_text")
+        height = item["height"] * self.factor
+        if not (math.isfinite(height) and height > 0):
+            raise DxfError("degenerate")
+        if height > MAX_COORD_MM:
+            raise DxfError("coordinate_out_of_range")
+        text = " ".join(item["text"].replace("\x00", "").split())
+        if not text:
+            raise DxfError("degenerate")
+        if len(text) > MAX_TEXT_LENGTH:
+            text = text[:MAX_TEXT_LENGTH]
+            self.notes["text_truncated"] += 1
+        rotation = item["rotation"]
+        if not math.isfinite(rotation):
+            raise DxfError("degenerate")
+        if item.get("approximate") or item.get("center"):
+            self.notes["text_anchor_approximate"] += 1
+        self.add(layer, {"type": "text", "position": self.point(item["position"]), "text": text,
+                         "heightMm": max(1, math.floor(height + 0.5)),
+                         "rotationDeg": round(rotation % 360, 6) % 360})
+
     def convert(self, item: dict):
         kind, layer = item["type"], item["layer"]
         normal = item.get("extrusion", (0.0, 0.0, 1.0))
@@ -321,6 +345,8 @@ class _Importer:
                     raise DxfError("unreadable_spline")
                 self.notes["curves_approximated"] += 1
                 self.path(layer, [self.point(p) for p in item["flattened"]], False)
+        elif kind == "text":
+            self.text(layer, item, mirrored=normal[2] < 0)
         elif kind == "path":
             self.notes["curves_approximated"] += 1
             self.path(layer, [self.point(p) for p in item["points"]], False)
@@ -395,7 +421,10 @@ def import_primitives(model: BuildingModel, layers: list, primitives: list, unit
 
     xs, ys = [], []
     for _, d in importer.drawings:
-        if "center" in d:
+        if d["type"] == "text":
+            xs.append(d["position"]["x"])
+            ys.append(d["position"]["y"])
+        elif "center" in d:
             r = d["radiusMm"]
             xs += [d["center"]["x"] - r, d["center"]["x"] + r]
             ys += [d["center"]["y"] - r, d["center"]["y"] + r]

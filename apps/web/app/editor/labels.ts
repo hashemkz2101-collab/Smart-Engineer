@@ -118,6 +118,8 @@ export const DXF_NOTES: Record<string, string> = {
   polylines_with_arcs_split: "چندخطی‌های دارای کمان به خط و کمان تقسیم شدند",
   long_paths_split: "مسیرهای طولانی تقسیم شدند",
   very_large_radius_as_line: "کمان با شعاع بسیار بزرگ خط شد",
+  text_anchor_approximate: "متن‌های دارای تراز یا لنگر غیر از پایین‌چپ تقریبی جای‌گذاری شدند",
+  text_truncated: "متن بلندتر از ۵۰۰ نویسه کوتاه شد",
 };
 export const DXF_UNITS: [string, string][] = [
   ["mm", "میلی‌متر"], ["cm", "سانتی‌متر"], ["dm", "دسی‌متر"], ["m", "متر"], ["in", "اینچ"], ["ft", "فوت"],

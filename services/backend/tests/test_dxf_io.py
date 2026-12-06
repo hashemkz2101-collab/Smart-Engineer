@@ -7,7 +7,7 @@ pytest.importorskip("ezdxf")
 
 import ezdxf  # noqa: E402
 
-from app.modules.building_model.schema import BuildingModel, empty_model  # noqa: E402
+from app.modules.building_model.schema import BuildingModel, check_model, empty_model  # noqa: E402
 from app.modules.dxf_exchange.convert import (  # noqa: E402
     DxfError, declared_insunits, import_primitives, model_to_primitives,
 )
@@ -72,7 +72,9 @@ def test_blocks_units_and_unsupported_entities():
     line = dump(result)[0]
     assert (line["start"], line["end"]) == ({"x": 10000, "y": 5000}, {"x": 11000, "y": 5000})
     assert next(x.name for x in result.layers if x.id == line["layerId"]) == "A"
-    assert report["skipped"] == {"TEXT": 1}
+    assert report["skipped"] == {}
+    hello = next(d for d in dump(result) if d["type"] == "text")
+    assert (hello["text"], hello["heightMm"], hello["position"]) == ("hello", 2500, {"x": 0, "y": 0})  # ezdxf default text height is 2.5 units (m here)
 
 
 def test_mirrored_block_and_bulged_polyline():
@@ -139,3 +141,23 @@ def test_text_and_dimension_reach_the_file_and_pass_the_audit():
     note = next(e for e in texts if e.dxf.text == "اتاق خواب")
     assert (note.dxf.height, note.dxf.rotation) == (250, 90)
     assert [e.dxftype() for e in doc.modelspace()].count("LINE") == 3
+
+
+def test_text_and_mtext_are_imported():
+    doc = ezdxf.new("R2018")
+    doc.units = ezdxf.units.M
+    doc.layers.add("A")
+    space = doc.modelspace()
+    space.add_text("اتاق", height=0.2, rotation=90, dxfattribs={"layer": "A"}).set_placement((1, 2))
+    centred = space.add_text("mid", height=0.1)
+    centred.set_placement((3, 4), align=ezdxf.enums.TextEntityAlignment.MIDDLE_CENTER)
+    space.add_mtext("a\\Pb", dxfattribs={"insert": (5, 6), "char_height": 0.5, "attachment_point": 7})
+    result, report = load(to_bytes(doc), "m")
+    texts = {d["text"]: d for d in dump(result) if d["type"] == "text"}
+    assert set(texts) == {"اتاق", "mid", "a b"}
+    room = texts["اتاق"]
+    assert (room["position"], room["heightMm"], room["rotationDeg"]) == ({"x": 1000, "y": 2000}, 200, 90.0)
+    assert texts["a b"]["position"] == {"x": 5000, "y": 6000} and texts["a b"]["heightMm"] == 500
+    assert report["notes"] == {"text_anchor_approximate": 1}  # only the centred text
+    assert report["skipped"] == {}
+    assert check_model(result) == []
