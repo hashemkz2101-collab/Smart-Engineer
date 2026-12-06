@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { PAPER_SIZES, PRINT_SCALES, buildSheet, type BuildingModel, type PaperName } from "@smart-engineer/cad-engine";
+import type { BuildingModel } from "@smart-engineer/api-client";
+import { PAPER_SIZES, PRINT_SCALES, buildSheet, type PaperName } from "@smart-engineer/cad-engine";
 import { SheetSvg } from "./sheet-svg";
 
 /** Print settings and a live preview. Printing uses the browser; "save as PDF" is a destination there. */
