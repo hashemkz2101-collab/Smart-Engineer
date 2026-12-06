@@ -124,9 +124,14 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
     setDraft(null);
   }
 
+  const [discarding, setDiscarding] = useState(false);
+  /** The banner stays until the server has really deleted the draft, so a reload right after cannot bring it back. */
   function discardDraft() {
-    setDraft(null);
-    void api.deleteDraft(project.id).catch(() => undefined);
+    setDiscarding(true);
+    api.deleteDraft(project.id)
+      .then(() => { draftOnServer.current = false; setDraft(null); })
+      .catch((e: unknown) => setStatus(message(e)))
+      .finally(() => setDiscarding(false));
   }
 
   const selection = picked.filter((id) => model.drawings.some((d) => d.id === id && isVisible(model, d)));
@@ -527,8 +532,8 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
       {draft && (
         <div className="draft-banner" role="alert" data-testid="draft-banner">
           <span>تغییرات ذخیره‌نشده‌ای از {new Date(draft.updated_at).toLocaleString("fa-IR")} پیدا شد.</span>
-          <button onClick={restoreDraft}>بازیابی پیش‌نویس</button>
-          <button onClick={discardDraft}>دور انداختن</button>
+          <button disabled={discarding} onClick={restoreDraft}>بازیابی پیش‌نویس</button>
+          <button disabled={discarding} onClick={discardDraft}>دور انداختن</button>
         </div>
       )}
       <div className="workspace">
