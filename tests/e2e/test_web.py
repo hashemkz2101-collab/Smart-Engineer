@@ -366,7 +366,7 @@ def openings(page) -> None:
     # a click beside the drawing is not on a wall
     button(page, "در").click()
     page.mouse.click(*at(20, 20))
-    expect(page.get_by_text("روی یک دیوار کلیک کنید.")).to_be_visible()
+    expect(page.get_by_role("status")).to_have_text("روی یک دیوار کلیک کنید.")
     # the first wall runs from (30,30) to (34,30): a door in the middle, a window further on
     page.mouse.click(*at(32, 30.05))
     expect(symbols).to_have_count(1)
