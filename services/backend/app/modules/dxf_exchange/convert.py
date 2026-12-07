@@ -9,7 +9,7 @@ import uuid
 from collections import Counter
 
 from app.modules.building_model.geometry import MAX_COORD_MM
-from app.modules.dxf_exchange.walls import wall_polylines
+from app.modules.dxf_exchange.walls import opening_symbol, wall_polylines
 from app.modules.building_model.schema import (
     MAX_DRAWINGS, MAX_LAYERS, MAX_POLYLINE_POINTS, MAX_TEXT_LENGTH, BuildingModel, check_model,
 )
@@ -19,6 +19,7 @@ DIMENSION_TEXT_MM = 200
 INSUNITS = {1: "in", 2: "ft", 4: "mm", 5: "cm", 6: "m", 14: "dm"}
 SITE_LAYER = "SE-SITE"
 WALL_LAYER = "SE-WALLS"
+OPENING_LAYER = "SE-OPENINGS"
 AXES_LAYER = "SE-AXES"
 AXIS_LABEL_MM = 250
 AXIS_LABEL_GAP_MM = 400  # the label sits this far beyond the start of the axis
@@ -92,7 +93,8 @@ def recognise_curve(primitive: dict, factor: float):
 
 def _layer_names(model: BuildingModel) -> dict:
     """DXF names are unique without regard to case and exclude some characters."""
-    used = {"0", "defpoints", SITE_LAYER.lower(), WALL_LAYER.lower(), AXES_LAYER.lower()}
+    used = {"0", "defpoints", SITE_LAYER.lower(), WALL_LAYER.lower(), OPENING_LAYER.lower(),
+            AXES_LAYER.lower()}
     names = {}
     for layer in model.layers:
         base = BAD_NAME.sub("_", layer.name).strip()[:MAX_DXF_NAME - 10] or "layer"
@@ -174,7 +176,20 @@ def model_to_primitives(model: BuildingModel) -> tuple[list, list]:
     if model.elements:
         layers.append({"name": WALL_LAYER, "color": "#ffbf00", "visible": True, "locked": False})
         out += [{"type": "polyline", "layer": WALL_LAYER, "closed": closed, "points": points}
-                for points, closed in wall_polylines(model.elements)]
+                for points, closed in wall_polylines(model.elements, model.openings)]
+    walls = {w.id: w for w in model.elements}
+    symbols = [(o, opening_symbol(walls[o.wallId], o)) for o in model.openings
+               if o.wallId in walls and not (walls[o.wallId].start == walls[o.wallId].end)]
+    if symbols:
+        layers.append({"name": OPENING_LAYER, "color": "#00bfff", "visible": True, "locked": False})
+        def r3(p):  # coordinates to 0.001 mm, like the wall outlines
+            return (round(p[0], 3) + 0.0, round(p[1], 3) + 0.0)
+
+        for _, (segments, arcs) in symbols:
+            out += [{"type": "line", "layer": OPENING_LAYER, "points": [r3(a), r3(b)]} for a, b in segments]
+            out += [{"type": "arc", "layer": OPENING_LAYER, "center": r3(c), "radius": r,
+                     "start": round(start, 6) + 0.0, "end": round((start + sweep) % 360, 6) + 0.0}
+                    for c, r, start, sweep in arcs]
     return layers, out
 
 

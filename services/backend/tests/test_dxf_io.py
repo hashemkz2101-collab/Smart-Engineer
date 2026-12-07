@@ -12,7 +12,7 @@ from app.modules.dxf_exchange.convert import (  # noqa: E402
     DxfError, declared_insunits, import_primitives, model_to_primitives,
 )
 from app.modules.dxf_exchange.dxf_io import read_dxf, write_dxf  # noqa: E402
-from test_dxf_convert import geometry, sample  # noqa: E402
+from test_dxf_convert import _model_with, _opening, _wall, geometry, sample  # noqa: E402
 
 
 def empty() -> BuildingModel:
@@ -161,3 +161,15 @@ def test_text_and_mtext_are_imported():
     assert report["notes"] == {"text_anchor_approximate": 1}  # only the centred text
     assert report["skipped"] == {}
     assert check_model(result) == []
+
+
+def test_doors_and_windows_are_written_as_lines_and_arcs_that_pass_the_audit():
+    model = _model_with([_wall("w", 0, 0, 4000, 0)], [_opening("d"), _opening("win", type="window", offset=2000)])
+    doc = ezdxf.read(io.StringIO(write_dxf(*model_to_primitives(model)).decode("utf-8")))
+    assert not doc.audit().has_errors
+    on_layer = [e for e in doc.modelspace() if e.dxf.layer == "SE-OPENINGS"]
+    assert sorted(e.dxftype() for e in on_layer) == ["ARC", "LINE", "LINE", "LINE", "LINE"]
+    (arc,) = [e for e in on_layer if e.dxftype() == "ARC"]
+    assert (arc.dxf.radius, arc.dxf.start_angle, arc.dxf.end_angle) == (900, 0, 90)
+    walls = [e for e in doc.modelspace() if e.dxf.layer == "SE-WALLS"]
+    assert len(walls) == 3  # three solid pieces: before the door, between door and window, after the window
