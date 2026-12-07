@@ -30,21 +30,23 @@ export function openingOnWall(wall: Wall, p: Point, type: "door" | "window", siz
 }
 
 /**
- * The door or window under the point: inside the gap it leaves in the wall, widened by the tolerance
- * on every side (and by half the wall thickness across). The later opening wins.
+ * The door or window under the point: inside the gap it leaves in the wall, or within the tolerance of it.
+ * One the point is in beats one that is only close; among equals the later opening wins.
  */
 export function pickOpening(m: BuildingModel, p: Point, toleranceMm: number): Opening | null {
-  let found: Opening | null = null;
+  let inside: Opening | null = null, near: Opening | null = null;
   for (const o of m.openings) {
     const wall = m.elements.find((w) => w.id === o.wallId);
     if (!wall || (wall.start.x === wall.end.x && wall.start.y === wall.end.y)) continue;
     const d = unit(wall), n = leftOf(d);
     const along = (p.x - wall.start.x) * d.x + (p.y - wall.start.y) * d.y;
-    const side = (p.x - wall.start.x) * n.x + (p.y - wall.start.y) * n.y;
-    if (along >= o.offsetMm - toleranceMm && along <= o.offsetMm + o.widthMm + toleranceMm
-      && Math.abs(side) <= wall.thicknessMm / 2 + toleranceMm) found = o;
+    const side = Math.abs((p.x - wall.start.x) * n.x + (p.y - wall.start.y) * n.y);
+    const within = (tol: number) => along >= o.offsetMm - tol && along <= o.offsetMm + o.widthMm + tol
+      && side <= wall.thicknessMm / 2 + tol;
+    if (within(0)) inside = o;
+    else if (within(toleranceMm)) near = o;
   }
-  return found;
+  return inside ?? near;
 }
 
 export interface OpeningSymbol {

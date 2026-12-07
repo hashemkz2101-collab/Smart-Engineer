@@ -691,4 +691,5 @@ test("pickOpening: inside the gap of the opening, with the tolerance; none elsew
   assert.equal(pickOpening(m, P(500, 0), 100), null);
   assert.equal(pickOpening(m, P(1900, 0), 0)?.id, "o2"); // 1900 is the end of o1 and the start of o2
   assert.equal(pickOpening(m, P(1400, 5000), 100), null);
+  assert.equal(pickOpening(m, P(1850, 0), 100)?.id, "o1"); // in o1, only close to o2
 });
