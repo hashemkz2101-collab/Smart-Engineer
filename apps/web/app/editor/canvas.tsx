@@ -189,7 +189,7 @@ export function Canvas(props: Props) {
           d={edges.map(([a, b]) => { const p = s(a), q = s(b); return `M${p.x},${p.y}L${q.x},${q.y}`; }).join("")} />
       )}
       {symbols.map(({ o, symbol }) => (
-        <path key={o.id} className={`opening ${o.type}`} data-testid="opening"
+        <path key={o.id} className={`opening ${o.type}${selection.has(o.id) ? " selected" : ""}`} data-testid="opening"
           d={symbol.segments.map(([a, b]) => { const p = s(a), q = s(b); return `M${p.x},${p.y}L${q.x},${q.y}`; }).join("")
             + symbol.arcs.map((a) => { // counter-clockwise in the model is sweep-flag 0 on the y-down screen
               const p = s(polar(a.c, a.r, a.start)), q = s(polar(a.c, a.r, a.start + a.sweep)), r = a.r * view.scale;

@@ -195,8 +195,9 @@ export function Walls({ model, run, reject, selected, onSelect }: {
 }
 
 /** Doors and windows: listed with the wall they are in; size, position, hinge and swing are edited here. */
-export function Openings({ model, run, reject }: {
+export function Openings({ model, run, reject, selected, onSelect }: {
   model: BuildingModel; run: (c: Command) => boolean; reject: (message: string) => void;
+  selected: string | null; onSelect: (id: string) => void;
 }) {
   const number = (id: string, key: "offsetMm" | "widthMm" | "heightMm" | "sillMm", current: number, input: HTMLInputElement) => {
     const mm = toMm(input.value, false);
@@ -214,7 +215,7 @@ export function Openings({ model, run, reject }: {
       {model.openings.length === 0 && <p className="note">بازشویی وجود ندارد. با ابزار «در» یا «پنجره» روی یک دیوار کلیک کنید.</p>}
       <ul className="openings">
         {model.openings.map((o, i) => (
-          <li key={o.id} data-testid="opening-row">
+          <li key={o.id} data-testid="opening-row" className={o.id === selected ? "selected" : undefined} onClick={() => onSelect(o.id)}>
             <span>{o.type === "door" ? "در" : "پنجره"} {i + 1} — روی دیوار {wallNumber(o.wallId)}</span>
             {field(o, "offsetMm", "فاصله از ابتدای دیوار")}
             {field(o, "widthMm", "عرض")}

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkModel, emptyModel, type BuildingModel, type Drawing, type Point } from "@smart-engineer/building-model";
 import {
-  wallOutline, wallOutlines, wallEdges, pickWall, openingOnWall, openingSymbol, wallPieces, DEFAULT_OPENING,
+  wallOutline, wallOutlines, wallEdges, pickWall, openingOnWall, openingSymbol, pickOpening, wallPieces, DEFAULT_OPENING,
   buildSheet, niceBarMetres, paperSize, type SheetOptions,
   CadError, HISTORY_LIMIT, gripsOf, selectInBox, applyInput, fieldsFor, liveValues, dimensionLine, replaceModel, transformDrawing, trim, applyCommand, boundsOf, createHistory, execute, finish, fit, gridStep,
   normaliseNumberText, ortho, parseCoordinate, parseLength, pick, redo, snap, toScreen, toWorld,
@@ -678,4 +678,17 @@ test("pickWall: a wall the point is in wins over a later wall that is only close
   const m = applyCommand(applyCommand(wallModel(), { type: "addWall", wall: wall("a") }), { type: "addWall", wall: wall("b", { start: P(4500, -2000), end: P(4500, 2000) }) });
   assert.equal(pickWall(m, P(3900, 0), 1000)?.id, "a");
   assert.equal(pickWall(m, P(4300, 1500), 1000)?.id, "b");
+});
+
+test("pickOpening: inside the gap of the opening, with the tolerance; none elsewhere; the later one wins", () => {
+  const m = applyCommand(applyCommand(withWall(), { type: "addOpening", opening: opening("o1", { offsetMm: 1000 }) }),
+    { type: "addOpening", opening: opening("o2", { type: "window", offsetMm: 1900, widthMm: 1000, sillMm: 900, heightMm: 1200 }) });
+  assert.equal(pickOpening(m, P(1400, 0), 0)?.id, "o1");
+  assert.equal(pickOpening(m, P(1400, 90), 0)?.id, "o1");
+  assert.equal(pickOpening(m, P(1400, 150), 0), null);
+  assert.equal(pickOpening(m, P(1400, 150), 60)?.id, "o1");
+  assert.equal(pickOpening(m, P(950, 0), 100)?.id, "o1");
+  assert.equal(pickOpening(m, P(500, 0), 100), null);
+  assert.equal(pickOpening(m, P(1900, 0), 0)?.id, "o2"); // 1900 is the end of o1 and the start of o2
+  assert.equal(pickOpening(m, P(1400, 5000), 100), null);
 });

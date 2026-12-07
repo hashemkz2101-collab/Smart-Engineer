@@ -380,8 +380,22 @@ def openings(page) -> None:
     expect(symbols).to_have_count(2)
     expect(page.get_by_label("ارتفاع کف پنجره (متر)")).to_have_value("0.900")
     expect(page.get_by_test_id("wall-edges")).to_have_count(1)
-    # edit in the panel: a door wider than the wall is refused, the swing and the hinge can be changed
+    # a click on the canvas selects the door or the window; Delete removes it, undo brings it back
     button(page, "انتخاب").click()
+    chosen = page.locator(".opening.selected")
+    expect(chosen).to_have_count(0)
+    page.mouse.click(*at(32, 30.05))
+    expect(chosen).to_have_count(1)
+    expect(chosen).to_have_class(re.compile(r"\bdoor\b"))
+    expect(page.locator("li.selected[data-testid=opening-row]")).to_have_count(1)
+    page.mouse.click(*at(30.9, 29.95))
+    expect(chosen).to_have_count(1)
+    expect(chosen).to_have_class(re.compile(r"\bwindow\b"))
+    page.keyboard.press("Delete")
+    expect(symbols).to_have_count(1)
+    button(page, "واگرد").click()
+    expect(symbols).to_have_count(2)
+    # edit in the panel: a door wider than the wall is refused, the swing and the hinge can be changed
     width = page.get_by_label("عرض در (متر)")
     width.fill("5")
     width.press("Tab")
