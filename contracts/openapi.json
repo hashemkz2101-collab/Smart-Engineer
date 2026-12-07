@@ -208,7 +208,7 @@
             "type": "array"
           },
           "schemaVersion": {
-            "const": 6,
+            "const": 7,
             "title": "Schemaversion",
             "type": "integer"
           },
@@ -599,12 +599,20 @@
             "title": "Elevationmm",
             "type": "integer"
           },
+          "hidden": {
+            "title": "Hidden",
+            "type": "boolean"
+          },
           "id": {
             "maxLength": 64,
             "minLength": 1,
             "pattern": "^[^\\x00]*$",
             "title": "Id",
             "type": "string"
+          },
+          "locked": {
+            "title": "Locked",
+            "type": "boolean"
           },
           "name": {
             "maxLength": 200,
@@ -616,7 +624,9 @@
         "required": [
           "id",
           "name",
-          "elevationMm"
+          "elevationMm",
+          "hidden",
+          "locked"
         ],
         "title": "Level",
         "type": "object"

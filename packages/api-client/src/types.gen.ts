@@ -30,7 +30,7 @@ export type BuildingModel = {
   layers: Array<Layer>;
   levels: Array<Level>;
   openings: Array<Opening>;
-  schemaVersion: 6;
+  schemaVersion: 7;
   site: Site;
   units: "mm";
 };
@@ -106,7 +106,9 @@ export type Layer = {
 
 export type Level = {
   elevationMm: number;
+  hidden: boolean;
   id: string;
+  locked: boolean;
   name: string;
 };
 
