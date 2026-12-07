@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Traceable quantity takeoff from a Smart Engineer model (schema v3). Standard library only."""
+"""Traceable quantity takeoff from a Smart Engineer model (schema v3 to v6). Standard library only."""
 import argparse
 import csv
 import hashlib
@@ -55,11 +55,11 @@ def load_rates(raw):
 
 
 def takeoff(model, rates_raw=None):
-    if not isinstance(model, dict) or model.get("schemaVersion") not in (3, 4, 5) or model.get("units") != "mm":
-        raise InputError('model: needs schemaVersion 3, 4 or 5 and units "mm"')
+    if not isinstance(model, dict) or model.get("schemaVersion") not in (3, 4, 5, 6) or model.get("units") != "mm":
+        raise InputError('model: needs schemaVersion 3, 4, 5 or 6 and units "mm"')
     meta, rates = load_rates(rates_raw) if rates_raw is not None else (None, {})
     levels = {lv["id"]: lv["name"] for lv in model["levels"]}
-    warnings, groups, seen = [], {}, set()
+    warnings, groups, seen, wall_level = [], {}, set(), {}
     for wall in model["elements"]:
         wid = wall.get("id")
         if wall.get("type") != "wall" or not isinstance(wid, str) or wid in seen:
@@ -75,6 +75,7 @@ def takeoff(model, rates_raw=None):
             raise InputError(f"wall {wid}: zero length")
         key = (wall["levelId"], wall["thicknessMm"], wall["heightMm"], wall.get("approval"))
         groups.setdefault(key, []).append((wid, run))
+        wall_level[wid] = wall["levelId"]
 
     rows = []
 
@@ -95,12 +96,34 @@ def takeoff(model, rates_raw=None):
         add("wall_face_area_m2", "m2", total * height / M**2, "length*height", ids, **info)
         add("wall_volume_m3", "m3", total * thick * height / M**3,
             "length*thickness*height", ids, **info)
+    openings = {}  # (level, type) -> [(id, width, height)]; only schema v6 has them
+    seen_openings = set()
+    for o in model.get("openings", []):
+        oid = o.get("id")
+        if (o.get("type") not in ("door", "window") or not isinstance(oid, str) or oid in seen_openings
+                or oid in seen):
+            raise InputError(f"opening {oid!r}: unsupported type or duplicate id")
+        seen_openings.add(oid)
+        if o.get("wallId") not in wall_level:
+            raise InputError(f"opening {oid}: unknown wall")
+        for key in ("widthMm", "heightMm"):
+            if type(o.get(key)) is not int or not 0 < o[key] <= LIMIT:
+                raise InputError(f"opening {oid}: {key} must be a positive integer")
+        openings.setdefault((wall_level[o["wallId"]], o["type"]), []).append((oid, o["widthMm"], o["heightMm"]))
     if groups:
-        warnings.append("wall junction overlaps and openings are not deducted")
+        warnings.append("wall junction overlaps are not deducted"
+                        + ("; openings are counted and measured separately, not deducted from wall quantities"
+                           if openings else " and there are no openings in the model"))
         if any(key[3] != "approved" for key in groups):
             warnings.append("includes unapproved walls")
     else:
         warnings.append("model has no walls")
+
+    for (level, kind), items in sorted(openings.items()):
+        ids, info = [i[0] for i in items], dict(level=levels[level])
+        add(f"{kind}_count", "no", Decimal(len(items)), "count", ids, **info)
+        add(f"{kind}_area_m2", "m2", sum((Decimal(w * h) for _, w, h in items), Decimal(0)) / M**2,
+            "sum(width*height)", ids, **info)
 
     boundary = model["site"]["boundary"]
     if boundary is None:

@@ -577,3 +577,45 @@ test("wall edges: only the outer boundary is left where walls meet or cross", ()
   const apart = [wall("a"), wall("b", { levelId: "L2" })];
   assert.equal(edgeLength(wallEdges(apart)), 16800);
 });
+
+const opening = (id: string, over: Partial<import("@smart-engineer/building-model").Opening> = {}): import("@smart-engineer/building-model").Opening =>
+  ({ id, type: "door", wallId: "w1", locked: false, offsetMm: 500, widthMm: 900, heightMm: 2100, sillMm: 0, hinge: "start", swing: "left", ...over });
+const withWall = () => applyCommand(wallModel(), { type: "addWall", wall: wall("w1") });
+
+test("openings: add, edit and remove follow the rules", () => {
+  const m = applyCommand(withWall(), { type: "addOpening", opening: opening("o1") });
+  assert.equal(m.openings.length, 1);
+  assert.deepEqual(checkModel(m), []);
+  const moved = applyCommand(m, { type: "updateOpening", id: "o1", changes: { offsetMm: 1000, swing: "right" } });
+  assert.deepEqual([moved.openings[0]!.offsetMm, moved.openings[0]!.swing], [1000, "right"]);
+  assert.equal(applyCommand(moved, { type: "removeOpening", id: "o1" }).openings.length, 0);
+  const add = (o: ReturnType<typeof opening>) => () => applyCommand(m, { type: "addOpening", opening: o });
+  assert.throws(add(opening("o1", { offsetMm: 1800 })), code("duplicate_id"));
+  assert.throws(add(opening("o2", { wallId: "nope" })), code("unknown_wall"));
+  assert.throws(add(opening("o2", { offsetMm: 3200 })), code("invalid_opening")); // beyond the 4000 mm wall
+  assert.throws(add(opening("o2", { widthMm: 0 })), code("invalid_opening"));
+  assert.throws(add(opening("o2", { heightMm: 2200, sillMm: 900, type: "window" })), code("invalid_opening")); // wall is 3000 high
+  assert.throws(add(opening("o2", { offsetMm: 1000 })), code("overlapping_openings"));
+  assert.equal(applyCommand(m, { type: "addOpening", opening: opening("o2", { offsetMm: 1400 }) }).openings.length, 2); // touching is fine
+  assert.throws(() => applyCommand(m, { type: "updateOpening", id: "zz", changes: {} }), code("unknown_opening"));
+  assert.throws(() => applyCommand(m, { type: "updateOpening", id: "o1", changes: { widthMm: 5000 } }), code("invalid_opening"));
+  // a locked or approved wall, or a locked opening, cannot be changed
+  const held = { ...m, elements: [{ ...wall("w1"), approval: "approved" as const }] };
+  assert.throws(() => applyCommand(held, { type: "removeOpening", id: "o1" }), code("wall_approved"));
+  assert.throws(() => applyCommand(held, { type: "addOpening", opening: opening("o2", { offsetMm: 2000 }) }), code("wall_approved"));
+  const lockedOpening = { ...m, openings: [{ ...m.openings[0]!, locked: true }] };
+  assert.throws(() => applyCommand(lockedOpening, { type: "removeOpening", id: "o1" }), code("drawing_locked"));
+});
+
+test("openings: removing a wall removes its openings, and a wall cannot become lower than its openings", () => {
+  const m = applyCommand(withWall(), { type: "addOpening", opening: opening("o1") });
+  const without = applyCommand(m, { type: "removeWall", id: "w1" });
+  assert.deepEqual([without.elements.length, without.openings.length], [0, 0]);
+  assert.deepEqual(checkModel(without), []);
+  // the door is 2100 high: a 2000 mm wall does not fit it, a 2200 mm wall does
+  assert.throws(() => applyCommand(m, { type: "updateWall", id: "w1", changes: { heightMm: 2000 } }), code("opening_exceeds_wall"));
+  assert.equal(applyCommand(m, { type: "updateWall", id: "w1", changes: { heightMm: 2200 } }).elements[0]!.heightMm, 2200);
+  // undo brings the wall and its openings back together
+  const history = execute(execute(createHistory(withWall()), { type: "addOpening", opening: opening("o1") }), { type: "removeWall", id: "w1" });
+  assert.equal(undo(history).present.openings.length, 1);
+});

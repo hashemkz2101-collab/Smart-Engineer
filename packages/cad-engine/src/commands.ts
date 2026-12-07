@@ -1,6 +1,6 @@
 import {
-  MAX_AXES, MAX_COORD_MM, MAX_DRAWINGS, MAX_ELEMENTS, MAX_LAYERS, MAX_LEVELS, axisKey, isValidPoint, drawingError, isValidAxis, validatePolygon, GeometryError,
-  type Axis, type BuildingModel, type Drawing, type Layer, type Level, type Point, type Wall,
+  MAX_AXES, MAX_COORD_MM, MAX_DRAWINGS, MAX_ELEMENTS, MAX_LAYERS, MAX_LEVELS, MAX_OPENINGS, axisKey, isValidPoint, openingError, overlappingOpenings, drawingError, isValidAxis, validatePolygon, GeometryError,
+  type Axis, type BuildingModel, type Drawing, type Layer, type Level, type Opening, type Point, type Wall,
 } from "@smart-engineer/building-model";
 import { transformDrawing, type Transform } from "./geometry.js";
 import { normaliseDeg } from "./primitives.js";
@@ -54,7 +54,10 @@ export type Command =
   | { type: "setDrawingLevel"; ids: string[]; levelId: string | null }
   | { type: "addWall"; wall: Wall }
   | { type: "updateWall"; id: string; changes: { thicknessMm?: number; heightMm?: number } }
-  | { type: "removeWall"; id: string };
+  | { type: "removeWall"; id: string }
+  | { type: "addOpening"; opening: Opening }
+  | { type: "updateOpening"; id: string; changes: Partial<Pick<Opening, "offsetMm" | "widthMm" | "heightMm" | "sillMm" | "hinge" | "swing">> }
+  | { type: "removeOpening"; id: string };
 
 export class CadError extends Error {
   readonly code: string;
@@ -89,6 +92,28 @@ function wallOf(m: BuildingModel, id: string): Wall {
   if (!wall) throw new CadError("unknown_wall");
   if (wall.locked) throw new CadError("drawing_locked");
   return wall;
+}
+
+/** The wall of an opening, which must exist, be unlocked and not approved (an approved wall is as it was approved). */
+function hostWall(m: BuildingModel, wallId: string): Wall {
+  const wall = wallOf(m, wallId);
+  if (wall.approval === "approved") throw new CadError("wall_approved");
+  return wall;
+}
+
+function checkedOpening(m: BuildingModel, o: Opening, wall: Wall): Opening {
+  if (openingError(o, wall)) throw new CadError("invalid_opening");
+  if (overlappingOpenings([...m.openings.filter((x) => x.id !== o.id && x.wallId === o.wallId), o])) {
+    throw new CadError("overlapping_openings");
+  }
+  return o;
+}
+
+function openingOf(m: BuildingModel, id: string): Opening {
+  const opening = m.openings.find((o) => o.id === id);
+  if (!opening) throw new CadError("unknown_opening");
+  if (opening.locked) throw new CadError("drawing_locked");
+  return opening;
 }
 
 const levelKey = (name: string) => name.trim().toLowerCase();
@@ -239,7 +264,7 @@ export function applyCommand(m: BuildingModel, c: Command): BuildingModel {
     }
     case "addWall": {
       if (m.elements.length >= MAX_ELEMENTS) throw new CadError("too_many_elements");
-      const ids = [...m.levels, ...m.elements, ...m.layers, ...m.drawings, ...m.axes].map((i) => i.id);
+      const ids = [...m.levels, ...m.elements, ...m.layers, ...m.drawings, ...m.axes, ...m.openings].map((i) => i.id);
       if (ids.includes(c.wall.id)) throw new CadError("duplicate_id");
       return { ...m, elements: [...m.elements, checkedWall(m, c.wall)] };
     }
@@ -247,11 +272,28 @@ export function applyCommand(m: BuildingModel, c: Command): BuildingModel {
       const target = wallOf(m, c.id);
       if (target.approval === "approved") throw new CadError("wall_approved");
       const next = checkedWall(m, { ...target, ...c.changes });
+      if (m.openings.some((o) => o.wallId === c.id && openingError(o, next))) throw new CadError("opening_exceeds_wall");
       return { ...m, elements: m.elements.map((e) => (e.id === c.id ? next : e)) };
     }
-    case "removeWall":
+    case "removeWall": // the doors and windows of the wall go with it
       wallOf(m, c.id);
-      return { ...m, elements: m.elements.filter((e) => e.id !== c.id) };
+      return { ...m, elements: m.elements.filter((e) => e.id !== c.id), openings: m.openings.filter((o) => o.wallId !== c.id) };
+    case "addOpening": {
+      if (m.openings.length >= MAX_OPENINGS) throw new CadError("too_many_openings");
+      const ids = [...m.levels, ...m.elements, ...m.layers, ...m.drawings, ...m.axes, ...m.openings].map((i) => i.id);
+      if (ids.includes(c.opening.id)) throw new CadError("duplicate_id");
+      return { ...m, openings: [...m.openings, checkedOpening(m, c.opening, hostWall(m, c.opening.wallId))] };
+    }
+    case "updateOpening": {
+      const target = openingOf(m, c.id);
+      const next = checkedOpening(m, { ...target, ...c.changes }, hostWall(m, target.wallId));
+      return { ...m, openings: m.openings.map((o) => (o.id === c.id ? next : o)) };
+    }
+    case "removeOpening": {
+      const target = openingOf(m, c.id);
+      hostWall(m, target.wallId);
+      return { ...m, openings: m.openings.filter((o) => o.id !== c.id) };
+    }
     case "setDrawingLayer": {
       editable(m, c.ids);
       editableLayer(m, c.layerId);

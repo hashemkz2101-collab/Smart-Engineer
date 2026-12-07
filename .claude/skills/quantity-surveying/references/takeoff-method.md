@@ -13,8 +13,9 @@ Walls are grouped by level, thickness, height and approval status. Quantities ar
 
 ## Limits
 
-- Wall junction overlaps are not deducted; openings, slabs, columns and materials do not exist in
-  model v3, so they are not measured.
+- Wall junction overlaps are not deducted. Doors and windows (model v6) are counted and their area
+  (width x height) is measured per level, but they are not deducted from the wall quantities. Slabs,
+  columns and materials do not exist in the model, so they are not measured.
 - Validate the model with the repository's model checks first; the script checks only what it uses.
 - Drawings are ignored and counted in a warning.
 

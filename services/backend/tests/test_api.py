@@ -140,7 +140,7 @@ def test_reset_without_email_configuration(app, client):
 
 def model_with_site():
     return {
-        "schemaVersion": 5, "units": "mm",
+        "schemaVersion": 6, "units": "mm",
         "site": {"boundary": [{"x": 0, "y": 0}, {"x": 9000, "y": 0}, {"x": 0, "y": 9000}],
                  "northAngleDeg": 0},
         "levels": [{"id": "l0", "name": "همکف", "elevationMm": 0}], "elements": [],
@@ -148,6 +148,7 @@ def model_with_site():
         "drawings": [{"id": "d1", "type": "circle", "layerId": "layer-0", "levelId": None,
                       "locked": False, "center": {"x": 0, "y": 0}, "radiusMm": 500}],
         "axes": [{"id": "a1", "label": "A", "start": {"x": 0, "y": 0}, "end": {"x": 9000, "y": 0}}],
+        "openings": [],
     }
 
 
@@ -191,6 +192,32 @@ def test_client_cannot_approve_a_wall(client):
     assert client.get(f"/api/v1/projects/{pid}", headers=headers).json()["current_version"] == 1
     assert save(1, wall()).status_code == 201
     assert save(2, wall("approved")).status_code == 422  # flipping the flag is not allowed either
+
+
+def opening(id="o1", wall_id="w1", offset=500):
+    return {"id": id, "type": "door", "wallId": wall_id, "locked": False, "offsetMm": offset,
+            "widthMm": 900, "heightMm": 2100, "sillMm": 0, "hinge": "start", "swing": "left"}
+
+
+def test_openings_of_an_approved_wall_cannot_be_changed_by_a_client(app, client):
+    headers = auth(client)
+    pid = client.post("/api/v1/projects", headers=headers, json={"name": "x"}).json()["id"]
+    url = f"/api/v1/projects/{pid}/versions"
+    approved, other = wall("approved"), {**wall(), "id": "w2"}
+    held = {**model_with_site(), "elements": [approved, other], "openings": [opening()]}
+    with app.state.sessions() as db:  # approval itself is a separate server step that does not exist yet
+        db.execute(update(ProjectVersion).values(model=held))
+        db.commit()
+
+    def save(base, openings):
+        return client.post(url, headers=headers, json={"base_version": base,
+                           "model": {**held, "openings": openings}})
+
+    for openings in ([], [opening(offset=600)], [opening(), opening("o2", offset=1800)]):
+        refused = save(1, openings)
+        assert refused.status_code == 422 and refused.json()["detail"]["code"] == "approval_not_allowed"
+    # the unapproved wall may get an opening; the approved wall's opening stays as it was
+    assert save(1, [opening(), opening("o3", "w2", 300)]).status_code == 201
 
 
 def test_invalid_model_is_not_saved(client):
@@ -245,7 +272,7 @@ def test_old_versions_are_upgraded_on_read_and_left_untouched(app, client):
         db.execute(update(ProjectVersion).values(model=old))
         db.commit()
     base = f"/api/v1/projects/{pid}"
-    assert client.get(base, headers=headers).json()["model"]["schemaVersion"] == 5
+    assert client.get(base, headers=headers).json()["model"]["schemaVersion"] == 6
     assert client.get(f"{base}/versions/1", headers=headers).json()["model"]["drawings"] == []
     restored = client.post(f"{base}/versions/1/restore", headers=headers, json={"base_version": 1})
     assert restored.status_code == 201

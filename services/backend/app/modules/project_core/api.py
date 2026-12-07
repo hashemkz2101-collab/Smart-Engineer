@@ -88,8 +88,15 @@ def _unearned_approvals(new: dict, current: dict) -> bool:
     """A client may not approve a wall by itself: "approved" is only kept for a wall that the
     server already holds as approved with the same geometry. Approving is a separate step."""
     held = {e["id"]: e for e in current.get("elements", []) if e.get("approval") == "approved"}
-    return any(e.get("approval") == "approved" and held.get(e["id"]) != e
-               for e in new.get("elements", []))
+    if any(e.get("approval") == "approved" and held.get(e["id"]) != e for e in new.get("elements", [])):
+        return True
+    # the doors and windows of an approved wall are part of what was approved: they may not change either
+    approved = {e["id"] for e in new.get("elements", []) if e.get("approval") == "approved"}
+
+    def openings_of(model: dict) -> list:
+        return sorted((o for o in model.get("openings", []) if o.get("wallId") in approved),
+                      key=lambda o: o["id"])
+    return openings_of(new) != openings_of(current)
 
 
 def _append(db: Session, p: Project, base_version: int, model: dict) -> dict:
