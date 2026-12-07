@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer
 import type { BuildingModel, Drawing, Point } from "@smart-engineer/building-model";
 import { metres } from "./labels";
 import {
-  POINT_TOOLS, curveBeziers, dimensionLine, gridStep, isVisible, pan, polar, sweepDeg, toScreen, toWorld, wallEdges, wallOutlines, zoomAt,
+  POINT_TOOLS, curveBeziers, dimensionLine, gridStep, isVisible, pan, polar, sweepDeg, toScreen, toWorld, openingSymbol, wallEdges, wallPieces, wallOutlines, zoomAt,
   type Snap, type ToolName, type View,
 } from "@smart-engineer/cad-engine";
 
@@ -97,7 +97,11 @@ export function Canvas(props: Props) {
 
   const s = (p: Point) => toScreen(view, p);
   const outlines = useMemo(() => wallOutlines(model.elements), [model.elements]);
-  const edges = useMemo(() => wallEdges(model.elements, outlines), [model.elements, outlines]);
+  const edges = useMemo(() => wallEdges(model.elements, outlines, model.openings), [model.elements, outlines, model.openings]);
+  const symbols = useMemo(() => model.openings.flatMap((o) => {
+    const wall = model.elements.find((w) => w.id === o.wallId);
+    return wall && !(wall.start.x === wall.end.x && wall.start.y === wall.end.y) ? [{ o, symbol: openingSymbol(wall, o) }] : [];
+  }), [model.elements, model.openings]);
   const list = (ps: Point[]) => ps.map((p) => { const q = s(p); return `${q.x},${q.y}`; }).join(" ");
 
   function shape(d: Drawing, common: SVGAttributes<SVGElement>, key: string) {
@@ -176,13 +180,22 @@ export function Canvas(props: Props) {
         );
       })}
       {model.elements.map((w) => (
-        <polygon key={w.id} className={`wall${w.approval === "approved" ? " approved" : ""}${selection.has(w.id) ? " selected" : ""}`}
-          data-testid="wall" points={list(outlines.get(w.id) ?? [])} />
+        <path key={w.id} className={`wall${w.approval === "approved" ? " approved" : ""}${selection.has(w.id) ? " selected" : ""}`}
+          data-testid="wall"
+          d={wallPieces(w, outlines.get(w.id) ?? [], model.openings).map((ring) => `M${list(ring).replace(/ /g, "L")}Z`).join("")} />
       ))}
       {edges.length > 0 && (
         <path className="wall-edges" data-testid="wall-edges"
           d={edges.map(([a, b]) => { const p = s(a), q = s(b); return `M${p.x},${p.y}L${q.x},${q.y}`; }).join("")} />
       )}
+      {symbols.map(({ o, symbol }) => (
+        <path key={o.id} className={`opening ${o.type}`} data-testid="opening"
+          d={symbol.segments.map(([a, b]) => { const p = s(a), q = s(b); return `M${p.x},${p.y}L${q.x},${q.y}`; }).join("")
+            + symbol.arcs.map((a) => { // counter-clockwise in the model is sweep-flag 0 on the y-down screen
+              const p = s(polar(a.c, a.r, a.start)), q = s(polar(a.c, a.r, a.start + a.sweep)), r = a.r * view.scale;
+              return `M${p.x},${p.y}A${r},${r} 0 0 0 ${q.x},${q.y}`;
+            }).join("")} />
+      ))}
       {model.site.boundary && <polygon className="site" points={list(model.site.boundary)} />}
       {model.drawings.filter((d) => isVisible(model, d)).map((d) => shape(d, {
         fill: "none",

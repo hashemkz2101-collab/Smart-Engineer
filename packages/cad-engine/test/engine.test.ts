@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkModel, emptyModel, type BuildingModel, type Drawing, type Point } from "@smart-engineer/building-model";
 import {
-  wallOutline, wallOutlines, wallEdges, pickWall,
+  wallOutline, wallOutlines, wallEdges, pickWall, openingOnWall, openingSymbol, wallPieces, DEFAULT_OPENING,
   buildSheet, niceBarMetres, paperSize, type SheetOptions,
   CadError, HISTORY_LIMIT, gripsOf, selectInBox, applyInput, fieldsFor, liveValues, dimensionLine, replaceModel, transformDrawing, trim, applyCommand, boundsOf, createHistory, execute, finish, fit, gridStep,
   normaliseNumberText, ortho, parseCoordinate, parseLength, pick, redo, snap, toScreen, toWorld,
@@ -618,4 +618,58 @@ test("openings: removing a wall removes its openings, and a wall cannot become l
   // undo brings the wall and its openings back together
   const history = execute(execute(createHistory(withWall()), { type: "addOpening", opening: opening("o1") }), { type: "removeWall", id: "w1" });
   assert.equal(undo(history).present.openings.length, 1);
+});
+
+test("opening tools: a click centres the opening, keeps it inside the wall and picks the swing side", () => {
+  const w = wall("w1");
+  const door = openingOnWall(w, P(2000, 300), "door", DEFAULT_OPENING.door, "o");
+  assert.deepEqual([door.offsetMm, door.widthMm, door.heightMm, door.sillMm, door.swing, door.hinge], [1550, 900, 2100, 0, "left", "start"]);
+  assert.equal(openingOnWall(w, P(2000, -300), "door", DEFAULT_OPENING.door, "o").swing, "right");
+  assert.equal(openingOnWall(w, P(10, 0), "window", DEFAULT_OPENING.window, "o").offsetMm, 0);
+  assert.equal(openingOnWall(w, P(3990, 0), "window", DEFAULT_OPENING.window, "o").offsetMm, 2800);
+  const win = openingOnWall(w, P(2000, 0), "window", DEFAULT_OPENING.window, "o");
+  assert.deepEqual([win.widthMm, win.heightMm, win.sillMm], [1200, 1200, 900]);
+  assert.deepEqual(checkModel(applyCommand(withWall(), { type: "addOpening", opening: door })), []);
+});
+
+test("opening symbols: window lines and the door leaf with its swing arc", () => {
+  const w = wall("w1");
+  const win = openingSymbol(w, opening("o", { type: "window", offsetMm: 1000, widthMm: 1200 }));
+  assert.deepEqual(win.segments, [[P(1000, 100), P(2200, 100)], [P(1000, 0), P(2200, 0)], [P(1000, -100), P(2200, -100)]]);
+  assert.equal(win.arcs.length, 0);
+  // hinge at the start, swing to the left (+y): the leaf stands on the left face at the start of the opening
+  const left = openingSymbol(w, opening("o", { offsetMm: 1000, widthMm: 900 }));
+  assert.deepEqual(left.segments, [[P(1000, 100), P(1000, 1000)]]);
+  assert.deepEqual(left.arcs, [{ c: P(1000, 100), r: 900, start: 0, sweep: 90 }]);
+  // hinge at the end, swing to the right (-y)
+  const right = openingSymbol(w, opening("o", { offsetMm: 1000, widthMm: 900, hinge: "end", swing: "right" }));
+  assert.deepEqual(right.segments, [[P(1900, -100), P(1900, -1000)]]);
+  assert.deepEqual(right.arcs, [{ c: P(1900, -100), r: 900, start: 180, sweep: 90 }]);
+});
+
+test("wall pieces and edges: the wall stops at the jambs of an opening", () => {
+  const w = wall("w1");
+  const o = opening("o1");
+  const pieces = wallPieces(w, wallOutline(w), [o]);
+  assert.equal(pieces.length, 2);
+  assert.equal(wallPieces(w, wallOutline(w), []).length, 1);
+  // two faces and one jamb on each side of the 900 mm gap instead of the two faces across it
+  assert.equal(edgeLength(wallEdges([w], undefined, [o])), 8400 - 1800 + 400);
+  // an opening at the very end leaves one piece; touching openings leave no sliver between them
+  assert.equal(wallPieces(w, wallOutline(w), [opening("a", { offsetMm: 0 })]).length, 1);
+  assert.equal(wallPieces(w, wallOutline(w), [opening("a", { offsetMm: 500 }), opening("b", { offsetMm: 1400 })]).length, 2);
+  // the outline of another wall's end is not affected: a mitred end is kept on the first piece
+  const l = [wall("a", { start: P(0, 0), end: P(4000, 0) }), wall("b", { start: P(4000, 0), end: P(4000, 3000) })];
+  const out = wallOutlines(l);
+  const first = wallPieces(l[0]!, out.get("a")!, [opening("o", { wallId: "a", offsetMm: 500 })]);
+  assert.ok(first[1]!.some((p) => p.x === 4100 && p.y === -100));
+});
+
+test("sheet: doors and windows are drawn and the wall is cut at them", () => {
+  const plain = withWall();
+  const withDoor = applyCommand(plain, { type: "addOpening", opening: opening("o1") });
+  const paths = (m: BuildingModel) => buildSheet(m, sheetOpts).items.filter((i) => i.kind === "path");
+  assert.equal(paths(withDoor).length, paths(plain).length + 2); // the leaf and its arc
+  const win = applyCommand(plain, { type: "addOpening", opening: opening("o2", { type: "window", offsetMm: 1000, widthMm: 1200, sillMm: 900, heightMm: 1200 }) });
+  assert.equal(paths(win).length, paths(plain).length + 1); // the three window lines are one path
 });

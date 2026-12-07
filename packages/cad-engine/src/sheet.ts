@@ -1,6 +1,7 @@
 import type { BuildingModel, Drawing, Point } from "@smart-engineer/building-model";
 import { boundsOf, isVisible } from "./geometry.js";
 import { dimensionLine, distance, polar, primitives, DEG } from "./primitives.js";
+import { openingSymbol } from "./openings.js";
 import { wallEdges, wallOutlines } from "./walls.js";
 
 /** Paper sizes in millimetres, portrait (short side first). */
@@ -104,8 +105,20 @@ export function buildSheet(m: BuildingModel, o: SheetOptions): Sheet {
   }
 
   // walls: their outline, as built (thickness in model millimetres)
-  const wallLines = wallEdges(m.elements);
+  const wallLines = wallEdges(m.elements, undefined, m.openings);
   if (wallLines.length) path(wallLines.map(([a, b]) => `M ${pt(at(a))} L ${pt(at(b))}`).join(" "), BLACK, 0.35);
+
+  // doors and windows: a window's three lines, a door's leaf and the arc of its swing
+  for (const o of m.openings) {
+    const wall = m.elements.find((w) => w.id === o.wallId);
+    if (!wall || (wall.start.x === wall.end.x && wall.start.y === wall.end.y)) continue;
+    const symbol = openingSymbol(wall, o);
+    if (symbol.segments.length) path(symbol.segments.map(([a, b]) => `M ${pt(at(a))} L ${pt(at(b))}`).join(" "), BLACK, 0.25);
+    for (const arc of symbol.arcs) {
+      const r = arc.r / scale;
+      path(`M ${pt(at(polar(arc.c, arc.r, arc.start)))} A ${num(r)} ${num(r)} 0 0 0 ${pt(at(polar(arc.c, arc.r, arc.start + arc.sweep)))}`, BLACK, 0.18);
+    }
+  }
 
   // axes with their bubbles
   for (const a of m.axes) {

@@ -11,3 +11,4 @@ export * from "./tools.js";
 export * from "./select.js";
 export * from "./sheet.js";
 export * from "./walls.js";
+export * from "./openings.js";

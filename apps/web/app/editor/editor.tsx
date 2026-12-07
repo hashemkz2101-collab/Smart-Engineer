@@ -6,8 +6,8 @@ import { ApiError, type DraftOut, type ProjectDetail } from "@smart-engineer/api
 import {
   CadError, MULTI_POINT_TOOLS, POINT_TOOLS, SELECTION_TOOLS, applyCommand, applyInput, boundsOf, corner,
   createHistory, execute, extend, fieldsFor, finish, fit, gridStep, isVisible, liveValues, offset,
-  gripsOf, moveGrip, ortho, parseCoordinate, parseLength, pick, pickWall, redo, replaceModel, selectInBox, snap, toScreen, toolClick, trim, undo, zoomAt,
-  type Command, type Field, type History, type Snap, type ToolContext, type ToolName, type ToolResult,
+  gripsOf, moveGrip, openingOnWall, ortho, parseCoordinate, parseLength, pick, pickWall, redo, replaceModel, selectInBox, snap, toScreen, toolClick, trim, undo, zoomAt,
+  type Command, type Field, type History, type OpeningSize, type Snap, type ToolContext, type ToolName, type ToolResult,
   type Transform, type Values, type View,
 } from "@smart-engineer/cad-engine";
 import { api, message } from "../session";
@@ -15,7 +15,7 @@ import { Canvas } from "./canvas";
 import { DynamicBox, type BoxField } from "./dynamic-box";
 import { DxfDialog } from "./dxf-dialog";
 import { PrintDialog } from "./print-dialog";
-import { Axes, Layers, Levels, Properties, Walls } from "./panels";
+import { Axes, Layers, Levels, Openings, Properties, Walls } from "./panels";
 import {
   FIELD_LABELS, HINTS, dxfErrorText, SNAP_LABELS, TOOL_GROUPS, TOOL_PARAMS, errorText, metres, parameterMm, type Param,
 } from "./labels";
@@ -47,7 +47,8 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
   const [pointer, setPointer] = useState<Point | null>(null);
   const [values, setValues] = useState<Values>({});
   const [params, setParams] = useState<Record<Param, string>>(
-    { distance: "0.5", filletRadius: "0.5", chamferFirst: "0.5", chamferSecond: "0.5", text: "", textHeight: "0.25", axisLabel: "", wallThickness: "0.2", wallHeight: "3" });
+    { distance: "0.5", filletRadius: "0.5", chamferFirst: "0.5", chamferSecond: "0.5", text: "", textHeight: "0.25", axisLabel: "", wallThickness: "0.2", wallHeight: "3",
+      doorWidth: "0.9", doorHeight: "2.1", windowWidth: "1.2", windowHeight: "1.2", windowSill: "0.9" });
   const [first, setFirst] = useState<{ id: string; point: Point } | null>(null);
   const [anchor, setAnchor] = useState<Point | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -68,7 +69,11 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
     const elements = real.elements
       .filter((w) => !hiddenLevels.has(w.levelId))
       .map((w) => (lockedLevels.has(w.levelId) && !w.locked ? { ...w, locked: true } : w));
-    return { ...real, drawings, elements };
+    const shown = new Set(elements.map((w) => w.id));
+    const levelOf = new Map(real.elements.map((w) => [w.id, w.levelId]));
+    const openings = real.openings.filter((o) => shown.has(o.wallId))
+      .map((o) => (lockedLevels.has(levelOf.get(o.wallId)!) && !o.locked ? { ...o, locked: true } : o));
+    return { ...real, drawings, elements, openings };
   }, [real, hiddenLevels, lockedLevels]);
   const toggleLevel = (id: string, kind: "hidden" | "locked") => {
     const next = new Set(kind === "hidden" ? hiddenLevels : lockedLevels);
@@ -189,6 +194,11 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
   /** Ids that a command changes or removes; a drawing on a locked level may not be among them. */
   function touchesLockedLevel(command: Command): boolean {
     if (!lockedLevels.size) return false;
+    if (command.type === "addOpening" || command.type === "updateOpening" || command.type === "removeOpening") {
+      const wallId = command.type === "addOpening" ? command.opening.wallId : real.openings.find((o) => o.id === command.id)?.wallId;
+      const levelId = real.elements.find((w) => w.id === wallId)?.levelId;
+      return !!levelId && lockedLevels.has(levelId);
+    }
     if (command.type === "updateWall" || command.type === "removeWall") {
       const levelId = real.elements.find((w) => w.id === command.id)?.levelId;
       return !!levelId && lockedLevels.has(levelId);
@@ -302,8 +312,21 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
     }
   }
 
+  /** The door and window tools: one click on a wall places the opening there. */
+  function placeOpening(world: Point) {
+    const type = tool === "door" ? "door" : "window";
+    const wall = pickWall(model, world, 8 / view.scale);
+    if (!wall) return setStatus("روی یک دیوار کلیک کنید.");
+    const size = type === "door"
+      ? { widthMm: parameterMm(params.doorWidth), heightMm: parameterMm(params.doorHeight), sillMm: 0 }
+      : { widthMm: parameterMm(params.windowWidth), heightMm: parameterMm(params.windowHeight), sillMm: parameterMm(params.windowSill) };
+    if (!size.widthMm || !size.heightMm || size.sillMm === null) return setStatus("اندازهٔ در یا پنجره نامعتبر است.");
+    attempt(() => ({ type: "addOpening", opening: openingOnWall(wall, world, type, size as OpeningSize, newId()) }));
+  }
+
   function onPick(world: Point, additive: boolean) {
     onMove(world);
+    if (tool === "door" || tool === "window") return placeOpening(world);
     if (POINT_TOOLS.includes(tool)) return addInput(snapped(world).point, values);
     leaveBox();
     if (tool !== "select") return pickObject(world);
@@ -542,6 +565,7 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
           <Layers model={model} active={layer.id} hasSelection={selection.length > 0}
             onActive={setActiveLayer} run={run} newId={newId} />
           <Walls model={model} run={run} reject={setStatus} selected={selectedWall?.id ?? null} onSelect={(id) => setPicked([id])} />
+          <Openings model={model} run={run} reject={setStatus} />
           <Levels model={real} hidden={hiddenLevels} locked={lockedLevels} onToggle={toggleLevel} active={model.levels.some((l) => l.id === activeLevel) ? activeLevel : null}
             onActive={setActiveLevel} run={run} reject={setStatus} newId={newId} />
         </aside>
