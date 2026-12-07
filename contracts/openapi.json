@@ -199,8 +199,16 @@
             "title": "Levels",
             "type": "array"
           },
+          "openings": {
+            "items": {
+              "$ref": "#/components/schemas/Opening"
+            },
+            "maxItems": 50000,
+            "title": "Openings",
+            "type": "array"
+          },
           "schemaVersion": {
-            "const": 5,
+            "const": 6,
             "title": "Schemaversion",
             "type": "integer"
           },
@@ -221,7 +229,8 @@
           "elements",
           "layers",
           "drawings",
-          "axes"
+          "axes",
+          "openings"
         ],
         "title": "BuildingModel",
         "type": "object"
@@ -705,6 +714,92 @@
           "name"
         ],
         "title": "NameIn",
+        "type": "object"
+      },
+      "Opening": {
+        "additionalProperties": false,
+        "description": "Version 6. A door or window in a wall. offsetMm is where it starts along the wall (from the wall's\nstart point). For a door, hinge is the end of the opening the leaf is hinged at and swing the side of\nthe wall (looking from start to end) the leaf opens to; a window ignores both.",
+        "properties": {
+          "heightMm": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 10000000.0,
+            "title": "Heightmm",
+            "type": "integer"
+          },
+          "hinge": {
+            "enum": [
+              "start",
+              "end"
+            ],
+            "title": "Hinge",
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "locked": {
+            "title": "Locked",
+            "type": "boolean"
+          },
+          "offsetMm": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Offsetmm",
+            "type": "integer"
+          },
+          "sillMm": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Sillmm",
+            "type": "integer"
+          },
+          "swing": {
+            "enum": [
+              "left",
+              "right"
+            ],
+            "title": "Swing",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "door",
+              "window"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "wallId": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Wallid",
+            "type": "string"
+          },
+          "widthMm": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 10000000.0,
+            "title": "Widthmm",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "wallId",
+          "locked",
+          "offsetMm",
+          "widthMm",
+          "heightMm",
+          "sillMm",
+          "hinge",
+          "swing"
+        ],
+        "title": "Opening",
         "type": "object"
       },
       "Point": {
