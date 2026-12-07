@@ -593,7 +593,7 @@ def walls(page) -> None:
     button(page, "انتخاب").click()
     button(page, "نمایش کل").click()
     at = screen_mapping(page)
-    selected = page.locator("polygon.wall.selected")
+    selected = page.locator(".wall.selected")
     expect(selected).to_have_count(0)
     page.mouse.click(*at(32, 30))
     expect(selected).to_have_count(1)
