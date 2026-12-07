@@ -4,7 +4,7 @@ export const TOOL_GROUPS: [string, [ToolName, string][]][] = [
   ["ابزارها", [
     ["select", "انتخاب"], ["pan", "جابه‌جایی نما"], ["line", "خط"], ["polyline", "چندخطی"],
     ["rectangle", "مستطیل"], ["circle", "دایره"], ["arc", "کمان سه‌نقطه"], ["arcCenter", "کمان از مرکز"],
-    ["curve", "منحنی"], ["site", "زمین"], ["text", "متن"], ["dimension", "اندازه‌گذاری"], ["axis", "محور"], ["wall", "دیوار"],
+    ["curve", "منحنی"], ["site", "زمین"], ["text", "متن"], ["dimension", "اندازه‌گذاری"], ["axis", "محور"], ["wall", "دیوار"], ["door", "در"], ["window", "پنجره"],
   ]],
   ["اصلاح", [
     ["move", "انتقال"], ["copy", "کپی"], ["rotate", "چرخش"], ["scale", "مقیاس"], ["offset", "آفست"],
@@ -25,6 +25,8 @@ export const HINTS: Record<ToolName, string> = {
   site: "رأس‌های زمین را به ترتیب بدهید و Enter بزنید.",
   text: "متن و ارتفاع حروف را در کادر بنویسید، سپس نقطه گوشه پایین-چپ متن را مشخص کنید.",
   wall: "ابتدا و انتهای دیوار را بدهید (طول و زاویه هم قابل تایپ است)؛ دیوارها پشت‌سرهم ادامه می‌یابند. روی طبقه فعال ساخته می‌شود و تاییدنشده است. Esc برای پایان.",
+  door: "روی دیوار کلیک کنید: در به مرکز کلیک گذاشته می‌شود و سمت بازشدن همان سمتی است که کلیک کرده‌اید. لولا و اندازه را بعداً در پنل «درها و پنجره‌ها» عوض کنید.",
+  window: "روی دیوار کلیک کنید: پنجره به مرکز کلیک گذاشته می‌شود. اندازه و ارتفاع کف را در کادرهای ابزار یا بعداً در پنل «درها و پنجره‌ها» تنظیم کنید.",
   axis: "ابتدا و انتهای محور را بدهید (طول و زاویه هم قابل تایپ است). نام را می‌توانید بنویسید؛ در غیر این صورت خودکار می‌شود: محور افقی حرف و عمودی عدد.",
   dimension: "نقطه شروع و پایان را بدهید، سپس نقطه‌ای که خط اندازه از آن می‌گذرد (یا فاصله؛ منفی یعنی سمت راست).",
   move: "اجزا را انتخاب کنید؛ نقطه مبنا و مقصد را مشخص کنید.",
@@ -41,14 +43,17 @@ export const HINTS: Record<ToolName, string> = {
 export const FIELD_LABELS: Record<Field | Param, string> = {
   x: "X", y: "Y", length: "طول", angle: "زاویه", width: "عرض", height: "ارتفاع", radius: "شعاع",
   diameter: "قطر", sweep: "زاویه کمان", factor: "ضریب",
-  offset: "فاصله خط اندازه", axisLabel: "نام محور", wallThickness: "ضخامت دیوار", wallHeight: "ارتفاع دیوار", text: "متن", textHeight: "ارتفاع حروف",
+  offset: "فاصله خط اندازه", axisLabel: "نام محور", wallThickness: "ضخامت دیوار", wallHeight: "ارتفاع دیوار",
+  doorWidth: "عرض در", doorHeight: "ارتفاع در", windowWidth: "عرض پنجره", windowHeight: "ارتفاع پنجره", windowSill: "ارتفاع کف پنجره", text: "متن", textHeight: "ارتفاع حروف",
   distance: "فاصله", filletRadius: "شعاع گوشه", chamferFirst: "فاصله اول", chamferSecond: "فاصله دوم",
 };
 
 /** Values of the object tools; they stay until the user changes them. */
-export type Param = "distance" | "filletRadius" | "chamferFirst" | "chamferSecond" | "text" | "textHeight" | "axisLabel" | "wallThickness" | "wallHeight";
+export type Param = "distance" | "filletRadius" | "chamferFirst" | "chamferSecond" | "text" | "textHeight" | "axisLabel" | "wallThickness" | "wallHeight"
+  | "doorWidth" | "doorHeight" | "windowWidth" | "windowHeight" | "windowSill";
 export const TOOL_PARAMS: Partial<Record<ToolName, Param[]>> = {
-  text: ["text", "textHeight"], axis: ["axisLabel"], wall: ["wallThickness", "wallHeight"], offset: ["distance"], fillet: ["filletRadius"], chamfer: ["chamferFirst", "chamferSecond"],
+  text: ["text", "textHeight"], axis: ["axisLabel"], wall: ["wallThickness", "wallHeight"],
+  door: ["doorWidth", "doorHeight"], window: ["windowWidth", "windowHeight", "windowSill"], offset: ["distance"], fillet: ["filletRadius"], chamfer: ["chamferFirst", "chamferSecond"],
 };
 
 export const SNAP_LABELS: Record<SnapKind, string> = {
@@ -79,6 +84,11 @@ const ERRORS: Record<string, string> = {
   unknown_axis: "محور مورد نظر دیگر وجود ندارد.",
   unknown_wall: "دیوار مورد نظر دیگر وجود ندارد.",
   wall_approved: "دیوار تاییدشده را نمی‌توان ویرایش کرد.",
+  unknown_opening: "در یا پنجرهٔ مورد نظر دیگر وجود ندارد.",
+  invalid_opening: "اندازه یا جای در/پنجره روی این دیوار نمی‌گنجد (طول یا ارتفاع دیوار را بررسی کنید).",
+  overlapping_openings: "این در/پنجره با بازشوی دیگری روی همین دیوار هم‌پوشانی دارد.",
+  opening_exceeds_wall: "ارتفاع جدید دیوار از ارتفاع یکی از درها یا پنجره‌های آن کمتر است.",
+  too_many_openings: "تعداد درها و پنجره‌ها از حد مجاز بیشتر است.",
   zero_length_wall: "طول دیوار صفر است.",
   invalid_wall_size: "ضخامت یا ارتفاع دیوار نامعتبر است.",
   too_many_elements: "تعداد دیوارها از حد مجاز بیشتر است.",

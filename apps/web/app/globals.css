@@ -94,6 +94,8 @@ li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0
 
 .wall { fill: rgba(200, 200, 200, 0.35); stroke: none; }
 .wall-edges { fill: none; stroke: #c9ced3; stroke-width: 1.2; pointer-events: none; }
+.opening { fill: none; stroke: #e0b341; stroke-width: 1.2; pointer-events: none; }
+.opening.window { stroke: #6fc3ff; }
 .wall.approved { fill: rgba(95, 191, 131, 0.35); }
 .wall.selected { stroke: #4cc2ff; stroke-width: 2.5; fill: rgba(76, 194, 255, 0.25); }
 .walls li.selected { outline: 1px solid #4cc2ff; }

@@ -1,4 +1,5 @@
-import type { BuildingModel, Point, Wall } from "@smart-engineer/building-model";
+import type { BuildingModel, Opening, Point, Wall } from "@smart-engineer/building-model";
+import { wallPieces } from "./openings.js";
 import { distance, samePoint, wallOutline } from "./primitives.js";
 
 /** Joints sharper than this (the sine of the angle between two walls) stay square-ended. */
@@ -98,15 +99,17 @@ function distanceToRing(p: Point, ring: Point[]): number {
   return best;
 }
 
-/** The wall under the point: inside its outline or within the tolerance of it; the later wall wins. */
+/** The wall under the point: inside its outline or within the tolerance of it; inside wins, then the later wall. */
 export function pickWall(m: BuildingModel, p: Point, toleranceMm: number): Wall | null {
   const outlines = wallOutlines(m.elements);
-  let found: Wall | null = null;
+  let inside: Wall | null = null, near: Wall | null = null;
   for (const w of m.elements) {
     const ring = outlines.get(w.id)!;
-    if (insidePolygon(p, ring) || distanceToRing(p, ring) <= toleranceMm) found = w;
+    const d = distanceToRing(p, ring);
+    if (d === 0 || insidePolygon(p, ring)) inside = w; // on the outline counts as in it
+    else if (d <= toleranceMm) near = w;
   }
-  return found;
+  return inside ?? near; // a wall the point is in beats one that is only close
 }
 
 const EDGE_EPS = 1e-9;
@@ -143,13 +146,14 @@ function touchParams(a: Point, b: Point, c: Point, d: Point): number[] {
  * The outer boundary of the walls of each level, as line pieces: every edge of a wall outline is cut
  * where other outlines cross or touch it, and a piece stays only when the other side of it is not
  * covered by another wall. Walls that cross, meet in a T or in a cross therefore show no inner lines.
+ * A wall with doors or windows is taken as the solid pieces between them, so its edges stop at the jambs.
  */
-export function wallEdges(walls: Wall[], outlines: Map<string, Point[]> = wallOutlines(walls)): [Point, Point][] {
+export function wallEdges(walls: Wall[], outlines: Map<string, Point[]> = wallOutlines(walls), openings: Opening[] = []): [Point, Point][] {
   const out: [Point, Point][] = [];
   const levels = new Map<string, Point[][]>();
   for (const w of walls) {
     if (w.start.x === w.end.x && w.start.y === w.end.y) continue;
-    levels.set(w.levelId, [...(levels.get(w.levelId) ?? []), outlines.get(w.id)!]);
+    levels.set(w.levelId, [...(levels.get(w.levelId) ?? []), ...wallPieces(w, outlines.get(w.id)!, openings)]);
   }
   for (const rings of levels.values()) {
     const boxes = rings.map(boxOf);

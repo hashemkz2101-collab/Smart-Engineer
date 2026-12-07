@@ -194,6 +194,50 @@ export function Walls({ model, run, reject, selected, onSelect }: {
   );
 }
 
+/** Doors and windows: listed with the wall they are in; size, position, hinge and swing are edited here. */
+export function Openings({ model, run, reject }: {
+  model: BuildingModel; run: (c: Command) => boolean; reject: (message: string) => void;
+}) {
+  const number = (id: string, key: "offsetMm" | "widthMm" | "heightMm" | "sillMm", current: number, input: HTMLInputElement) => {
+    const mm = toMm(input.value, false);
+    if (mm === null || (key !== "offsetMm" && key !== "sillMm" && mm <= 0)) { reject("عدد نامعتبر است."); input.value = metres(current); return; }
+    if (mm !== current && !run({ type: "updateOpening", id, changes: { [key]: mm } })) input.value = metres(current);
+  };
+  const field = (o: (typeof model.openings)[number], key: "offsetMm" | "widthMm" | "heightMm" | "sillMm", label: string) => (
+    <label>{label} <input className="elevation" aria-label={`${label} ${o.type === "door" ? "در" : "پنجره"} (متر)`} key={`${key}${o[key]}`} inputMode="decimal"
+      defaultValue={metres(o[key])} onBlur={(e) => number(o.id, key, o[key], e.target)} /> m</label>
+  );
+  const wallNumber = (wallId: string) => model.elements.findIndex((w) => w.id === wallId) + 1;
+  return (
+    <>
+      <h2>درها و پنجره‌ها</h2>
+      {model.openings.length === 0 && <p className="note">بازشویی وجود ندارد. با ابزار «در» یا «پنجره» روی یک دیوار کلیک کنید.</p>}
+      <ul className="openings">
+        {model.openings.map((o, i) => (
+          <li key={o.id} data-testid="opening-row">
+            <span>{o.type === "door" ? "در" : "پنجره"} {i + 1} — روی دیوار {wallNumber(o.wallId)}</span>
+            {field(o, "offsetMm", "فاصله از ابتدای دیوار")}
+            {field(o, "widthMm", "عرض")}
+            {field(o, "heightMm", "ارتفاع")}
+            {o.type === "window" && field(o, "sillMm", "ارتفاع کف")}
+            {o.type === "door" && (
+              <>
+                <label>لولا <select aria-label={`لولای در ${i + 1}`} value={o.hinge}
+                  onChange={(e) => run({ type: "updateOpening", id: o.id, changes: { hinge: e.target.value as "start" | "end" } })}>
+                  <option value="start">ابتدا</option><option value="end">انتها</option></select></label>
+                <label>سمت بازشدن <select aria-label={`سمت بازشدن در ${i + 1}`} value={o.swing}
+                  onChange={(e) => run({ type: "updateOpening", id: o.id, changes: { swing: e.target.value as "left" | "right" } })}>
+                  <option value="left">چپ دیوار</option><option value="right">راست دیوار</option></select></label>
+              </>
+            )}
+            <button onClick={() => run({ type: "removeOpening", id: o.id })}>حذف {o.type === "door" ? "در" : "پنجره"}</button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 export function Properties({ model, selection, run, reject }: {
   model: BuildingModel; selection: string[]; run: (c: Command) => void; reject: (message: string) => void;
 }) {

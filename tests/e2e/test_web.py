@@ -196,6 +196,7 @@ def draw_and_save(page, screenshot: str) -> None:
     levels(page)
     level_view(page)
     walls(page)
+    openings(page)
     print_pdf(page)
     button(page, "بستن پروژه").click()
 
@@ -351,6 +352,60 @@ def autosave_draft(page) -> None:
     open_editor(page)
     expect(page.get_by_text(f"اجزا: {before + 1} —")).to_be_visible()
     expect(banner).to_have_count(0)  # discarding removed it from the server
+
+
+def openings(page) -> None:
+    """Doors and windows: placed with a click on a wall, cut the wall, edited in the panel, hidden and kept."""
+    page.get_by_label("چسبیدن به اجزا").uncheck()
+    page.get_by_label("شبکه", exact=True).uncheck()
+    button(page, "نمایش کل").click()
+    at = screen_mapping(page)
+    symbols = page.get_by_test_id("opening")
+    rows = page.get_by_test_id("opening-row")
+    expect(symbols).to_have_count(0)
+    # a click beside the drawing is not on a wall
+    button(page, "در").click()
+    page.mouse.click(*at(20, 20))
+    expect(page.get_by_role("status")).to_have_text("روی یک دیوار کلیک کنید.")
+    # the first wall runs from (30,30) to (34,30): a door in the middle, a window before it
+    page.mouse.click(*at(32, 30.05))
+    expect(symbols).to_have_count(1)
+    expect(rows).to_have_count(1)
+    expect(page.get_by_label("فاصله از ابتدای دیوار در (متر)")).to_have_value("1.550")
+    page.mouse.click(*at(32, 30.05))
+    expect(page.get_by_text("هم‌پوشانی")).to_be_visible()
+    expect(symbols).to_have_count(1)
+    button(page, "پنجره").click()
+    page.mouse.click(*at(30.9, 29.95))
+    expect(symbols).to_have_count(2)
+    expect(page.get_by_label("ارتفاع کف پنجره (متر)")).to_have_value("0.900")
+    expect(page.get_by_test_id("wall-edges")).to_have_count(1)
+    # edit in the panel: a door wider than the wall is refused, the swing and the hinge can be changed
+    button(page, "انتخاب").click()
+    width = page.get_by_label("عرض در (متر)")
+    width.fill("5")
+    width.press("Tab")
+    expect(page.get_by_text("نمی‌گنجد")).to_be_visible()
+    expect(width).to_have_value("0.900")
+    page.get_by_label("سمت بازشدن در 1").select_option("right")
+    page.get_by_label("لولای در 1").select_option("end")
+    expect(page.get_by_label("سمت بازشدن در 1")).to_have_value("right")
+    # the opening goes with its level and with its wall
+    page.get_by_label("نمایش طبقه: اول").uncheck()
+    expect(symbols).to_have_count(0)
+    expect(rows).to_have_count(0)
+    page.get_by_label("نمایش طبقه: اول").check()
+    expect(symbols).to_have_count(2)
+    button(page, "حذف در").click()
+    expect(symbols).to_have_count(1)
+    button(page, "واگرد").click()
+    expect(symbols).to_have_count(2)
+    button(page, "حذف دیوار").nth(0).click()
+    expect(symbols).to_have_count(0)
+    button(page, "واگرد").click()
+    expect(symbols).to_have_count(2)
+    button(page, "ذخیره").click()
+    expect(page.get_by_test_id("save-state")).to_contain_text("بدون تغییر")
 
 
 def print_pdf(page) -> None:
@@ -538,7 +593,7 @@ def walls(page) -> None:
     button(page, "انتخاب").click()
     button(page, "نمایش کل").click()
     at = screen_mapping(page)
-    selected = page.locator("polygon.wall.selected")
+    selected = page.locator(".wall.selected")
     expect(selected).to_have_count(0)
     page.mouse.click(*at(32, 30))
     expect(selected).to_have_count(1)

@@ -5,7 +5,7 @@ import { angleOf, circumcircle, distance, roundPoint, samePoint, sweepDeg } from
 
 export type ToolName =
   | "select" | "pan" | "line" | "polyline" | "rectangle" | "circle" | "arc" | "arcCenter" | "curve" | "site"
-  | "text" | "dimension" | "axis" | "wall"
+  | "text" | "dimension" | "axis" | "wall" | "door" | "window"
   | "move" | "copy" | "rotate" | "scale"
   | "offset" | "trim" | "extend" | "fillet" | "chamfer";
 
