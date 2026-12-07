@@ -248,7 +248,7 @@ class Takeoff(TempCase):
         model = {**self.model(), "schemaVersion": 5, "axes": []}
         self.assertEqual(takeoff.takeoff(model)["rows"], takeoff.takeoff(self.model())["rows"])
         with self.assertRaises(takeoff.InputError):
-            takeoff.takeoff({**self.model(), "schemaVersion": 7})
+            takeoff.takeoff({**self.model(), "schemaVersion": 8})
 
     def test_openings_are_counted_and_measured_but_not_deducted(self):
         def opening(id, kind, width, height, wall="w1"):

@@ -58,8 +58,9 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
   const real = history.present;
   const dirty = real !== saved;
   // Level display and lock are view state of this editor: they are not stored in the model.
-  const [hiddenLevels, setHiddenLevels] = useState<ReadonlySet<string>>(new Set());
-  const [lockedLevels, setLockedLevels] = useState<ReadonlySet<string>>(new Set());
+  // the level view is part of the project: it is saved, and a change of it can be undone
+  const hiddenLevels = useMemo<ReadonlySet<string>>(() => new Set(real.levels.filter((l) => l.hidden).map((l) => l.id)), [real.levels]);
+  const lockedLevels = useMemo<ReadonlySet<string>>(() => new Set(real.levels.filter((l) => l.locked).map((l) => l.id)), [real.levels]);
   /** What the user sees and can pick: drawings of hidden levels are left out, those of locked levels are locked. */
   const model = useMemo(() => {
     if (!hiddenLevels.size && !lockedLevels.size) return real;
@@ -76,9 +77,8 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
     return { ...real, drawings, elements, openings };
   }, [real, hiddenLevels, lockedLevels]);
   const toggleLevel = (id: string, kind: "hidden" | "locked") => {
-    const next = new Set(kind === "hidden" ? hiddenLevels : lockedLevels);
-    if (!next.delete(id)) next.add(id);
-    (kind === "hidden" ? setHiddenLevels : setLockedLevels)(next);
+    const level = real.levels.find((l) => l.id === id);
+    if (!level || !attempt(() => ({ type: "updateLevel", id, changes: { [kind]: !level[kind] } }))) return;
     if (kind === "hidden") setPicked((ids) => ids.filter((i) => real.drawings.find((d) => d.id === i)?.levelId !== id));
   };
   const layer = model.layers.find((l) => l.id === activeLayer) ?? model.layers[0]!;

@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .geometry import MAX_COORD_MM, GeometryError, is_valid_point, validate_polygon
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 MAX_AXES = 500
 MAX_AXIS_LABEL = 20
 MAX_TEXT_LENGTH = 500
@@ -41,6 +41,8 @@ class Level(Strict):
     id: Id
     name: str = Field(max_length=200, pattern=NO_NUL)
     elevationMm: int
+    hidden: bool  # the level view is saved with the project; it says nothing about the building
+    locked: bool
 
 
 class Wall(Strict):
@@ -153,7 +155,7 @@ class Axis(Strict):
 
 
 class BuildingModel(Strict):
-    schemaVersion: Literal[6]
+    schemaVersion: Literal[7]
     units: Literal["mm"]
     site: Site
     levels: list[Level] = Field(max_length=MAX_LEVELS)
@@ -188,14 +190,22 @@ def upgrade_model(raw: dict) -> dict:
     version = raw.get("schemaVersion")
     if version == SCHEMA_VERSION:
         return raw
-    if version == 5:  # 6 added the openings
-        return {**raw, "schemaVersion": SCHEMA_VERSION, "openings": []}
-    if version in (2, 3, 4):  # 3 and 4 only added drawing types; 5 added the axes
-        return {**raw, "schemaVersion": SCHEMA_VERSION, "axes": [], "openings": []}
+    if not isinstance(version, int) or isinstance(version, bool) or not 1 <= version <= 6:
+        raise ValueError("unsupported_schema_version")
+    # one step at a time: 2 added layers and drawings, 3 and 4 only drawing types, 5 the axes,
+    # 6 the openings, 7 the level view
+    out = dict(raw)
     if version == 1:
-        return {**raw, "schemaVersion": SCHEMA_VERSION,
-                "layers": [default_layer()], "drawings": [], "axes": [], "openings": []}
-    raise ValueError("unsupported_schema_version")
+        out.update(layers=[default_layer()], drawings=[])
+    if version <= 4:
+        out["axes"] = []
+    if version <= 5:
+        out["openings"] = []
+    out["schemaVersion"] = SCHEMA_VERSION
+    if isinstance(out.get("levels"), list):
+        out["levels"] = [{**lv, "hidden": False, "locked": False} if isinstance(lv, dict) else lv
+                         for lv in out["levels"]]
+    return out
 
 
 def _drawing_error(d) -> str | None:

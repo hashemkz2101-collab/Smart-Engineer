@@ -328,7 +328,7 @@
   {
    "name": "empty",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -354,7 +354,7 @@
   {
    "name": "valid",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -364,7 +364,9 @@
      {
       "id": "l0",
       "name": "همکف",
-      "elevationMm": 0
+      "elevationMm": 0,
+      "hidden": false,
+      "locked": false
      }
     ],
     "elements": [
@@ -404,7 +406,7 @@
   {
    "name": "duplicate_id",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -414,7 +416,9 @@
      {
       "id": "l0",
       "name": "همکف",
-      "elevationMm": 0
+      "elevationMm": 0,
+      "hidden": false,
+      "locked": false
      }
     ],
     "elements": [
@@ -456,7 +460,7 @@
   {
    "name": "unknown_level",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -466,7 +470,9 @@
      {
       "id": "l0",
       "name": "همکف",
-      "elevationMm": 0
+      "elevationMm": 0,
+      "hidden": false,
+      "locked": false
      }
     ],
     "elements": [
@@ -508,7 +514,7 @@
   {
    "name": "zero_wall",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -518,7 +524,9 @@
      {
       "id": "l0",
       "name": "همکف",
-      "elevationMm": 0
+      "elevationMm": 0,
+      "hidden": false,
+      "locked": false
      }
     ],
     "elements": [
@@ -560,7 +568,7 @@
   {
    "name": "bad_site",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": [
@@ -605,7 +613,7 @@
   {
    "name": "bad_elevation",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -615,7 +623,9 @@
      {
       "id": "l0",
       "name": "x",
-      "elevationMm": 20000000
+      "elevationMm": 20000000,
+      "hidden": false,
+      "locked": false
      }
     ],
     "elements": [],
@@ -639,7 +649,7 @@
   {
    "name": "all_drawings",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -649,7 +659,9 @@
      {
       "id": "l0",
       "name": "همکف",
-      "elevationMm": 0
+      "elevationMm": 0,
+      "hidden": false,
+      "locked": false
      }
     ],
     "elements": [
@@ -739,7 +751,7 @@
   {
    "name": "unknown_layer",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -749,7 +761,9 @@
      {
       "id": "l0",
       "name": "همکف",
-      "elevationMm": 0
+      "elevationMm": 0,
+      "hidden": false,
+      "locked": false
      }
     ],
     "elements": [
@@ -807,7 +821,7 @@
   {
    "name": "unknown_drawing_level",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -817,7 +831,9 @@
      {
       "id": "l0",
       "name": "همکف",
-      "elevationMm": 0
+      "elevationMm": 0,
+      "hidden": false,
+      "locked": false
      }
     ],
     "elements": [
@@ -875,7 +891,7 @@
   {
    "name": "zero_line",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -885,7 +901,9 @@
      {
       "id": "l0",
       "name": "همکف",
-      "elevationMm": 0
+      "elevationMm": 0,
+      "hidden": false,
+      "locked": false
      }
     ],
     "elements": [
@@ -943,7 +961,7 @@
   {
    "name": "short_closed_polyline",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -953,7 +971,9 @@
      {
       "id": "l0",
       "name": "همکف",
-      "elevationMm": 0
+      "elevationMm": 0,
+      "hidden": false,
+      "locked": false
      }
     ],
     "elements": [
@@ -1014,7 +1034,7 @@
   {
    "name": "repeated_closing_point",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1024,7 +1044,9 @@
      {
       "id": "l0",
       "name": "همکف",
-      "elevationMm": 0
+      "elevationMm": 0,
+      "hidden": false,
+      "locked": false
      }
     ],
     "elements": [
@@ -1093,7 +1115,7 @@
   {
    "name": "zero_radius",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1103,7 +1125,9 @@
      {
       "id": "l0",
       "name": "همکف",
-      "elevationMm": 0
+      "elevationMm": 0,
+      "hidden": false,
+      "locked": false
      }
     ],
     "elements": [
@@ -1158,7 +1182,7 @@
   {
    "name": "far_circle",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1168,7 +1192,9 @@
      {
       "id": "l0",
       "name": "همکف",
-      "elevationMm": 0
+      "elevationMm": 0,
+      "hidden": false,
+      "locked": false
      }
     ],
     "elements": [
@@ -1223,7 +1249,7 @@
   {
    "name": "no_layers",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1233,7 +1259,9 @@
      {
       "id": "l0",
       "name": "همکف",
-      "elevationMm": 0
+      "elevationMm": 0,
+      "hidden": false,
+      "locked": false
      }
     ],
     "elements": [
@@ -1267,7 +1295,7 @@
   {
    "name": "duplicate_drawing_id",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1277,7 +1305,9 @@
      {
       "id": "l0",
       "name": "همکف",
-      "elevationMm": 0
+      "elevationMm": 0,
+      "hidden": false,
+      "locked": false
      }
     ],
     "elements": [
@@ -1335,7 +1365,7 @@
   {
    "name": "arc_and_curve",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1345,7 +1375,9 @@
      {
       "id": "l0",
       "name": "همکف",
-      "elevationMm": 0
+      "elevationMm": 0,
+      "hidden": false,
+      "locked": false
      }
     ],
     "elements": [
@@ -1422,7 +1454,7 @@
   {
    "name": "arc_without_sweep",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1432,7 +1464,9 @@
      {
       "id": "l0",
       "name": "همکف",
-      "elevationMm": 0
+      "elevationMm": 0,
+      "hidden": false,
+      "locked": false
      }
     ],
     "elements": [
@@ -1489,7 +1523,7 @@
   {
    "name": "arc_zero_radius",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1499,7 +1533,9 @@
      {
       "id": "l0",
       "name": "همکف",
-      "elevationMm": 0
+      "elevationMm": 0,
+      "hidden": false,
+      "locked": false
      }
     ],
     "elements": [
@@ -1556,7 +1592,7 @@
   {
    "name": "short_curve",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1566,7 +1602,9 @@
      {
       "id": "l0",
       "name": "همکف",
-      "elevationMm": 0
+      "elevationMm": 0,
+      "hidden": false,
+      "locked": false
      }
     ],
     "elements": [
@@ -1623,7 +1661,7 @@
   {
    "name": "text_and_dimension",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1680,7 +1718,7 @@
   {
    "name": "dimension_valid_negative_offset",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1723,7 +1761,7 @@
   {
    "name": "text_blank",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1766,7 +1804,7 @@
   {
    "name": "text_zero_height",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1809,7 +1847,7 @@
   {
    "name": "text_too_tall",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1852,7 +1890,7 @@
   {
    "name": "dimension_same_points",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1897,7 +1935,7 @@
   {
    "name": "dimension_huge_offset",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1942,7 +1980,7 @@
   {
    "name": "axes_valid",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1993,7 +2031,7 @@
   {
    "name": "axis_blank_label",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -2034,7 +2072,7 @@
   {
    "name": "axis_zero_length",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -2075,7 +2113,7 @@
   {
    "name": "axis_label_too_long",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -2116,7 +2154,7 @@
   {
    "name": "axis_out_of_range",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -2157,7 +2195,7 @@
   {
    "name": "axis_duplicate_label",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -2210,7 +2248,7 @@
   {
    "name": "axis_duplicate_id",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -2263,7 +2301,7 @@
   {
    "name": "openings_valid",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -2273,7 +2311,9 @@
      {
       "id": "l0",
       "name": "همکف",
-      "elevationMm": 0
+      "elevationMm": 0,
+      "hidden": false,
+      "locked": false
      }
     ],
     "elements": [
@@ -2338,7 +2378,7 @@
   {
    "name": "opening_unknown_wall",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -2348,7 +2388,9 @@
      {
       "id": "l0",
       "name": "همکف",
-      "elevationMm": 0
+      "elevationMm": 0,
+      "hidden": false,
+      "locked": false
      }
     ],
     "elements": [
@@ -2403,7 +2445,7 @@
   {
    "name": "opening_beyond_wall",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -2413,7 +2455,9 @@
      {
       "id": "l0",
       "name": "همکف",
-      "elevationMm": 0
+      "elevationMm": 0,
+      "hidden": false,
+      "locked": false
      }
     ],
     "elements": [
@@ -2468,7 +2512,7 @@
   {
    "name": "opening_taller_than_wall",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -2478,7 +2522,9 @@
      {
       "id": "l0",
       "name": "همکف",
-      "elevationMm": 0
+      "elevationMm": 0,
+      "hidden": false,
+      "locked": false
      }
     ],
     "elements": [
@@ -2533,7 +2579,7 @@
   {
    "name": "openings_overlap",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -2543,7 +2589,9 @@
      {
       "id": "l0",
       "name": "همکف",
-      "elevationMm": 0
+      "elevationMm": 0,
+      "hidden": false,
+      "locked": false
      }
     ],
     "elements": [
@@ -2610,7 +2658,7 @@
   {
    "name": "openings_touching",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -2620,7 +2668,9 @@
      {
       "id": "l0",
       "name": "همکف",
-      "elevationMm": 0
+      "elevationMm": 0,
+      "hidden": false,
+      "locked": false
      }
     ],
     "elements": [
@@ -2685,7 +2735,7 @@
   {
    "name": "opening_duplicate_id",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -2695,7 +2745,9 @@
      {
       "id": "l0",
       "name": "همکف",
-      "elevationMm": 0
+      "elevationMm": 0,
+      "hidden": false,
+      "locked": false
      }
     ],
     "elements": [
@@ -2762,7 +2814,7 @@
   {
    "name": "opening_exact_fit",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -2772,7 +2824,9 @@
      {
       "id": "l0",
       "name": "همکف",
-      "elevationMm": 0
+      "elevationMm": 0,
+      "hidden": false,
+      "locked": false
      }
     ],
     "elements": [
@@ -2825,7 +2879,7 @@
   {
    "name": "opening_on_diagonal_wall_fits",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -2835,7 +2889,9 @@
      {
       "id": "l0",
       "name": "همکف",
-      "elevationMm": 0
+      "elevationMm": 0,
+      "hidden": false,
+      "locked": false
      }
     ],
     "elements": [
@@ -2888,7 +2944,7 @@
   {
    "name": "opening_on_diagonal_wall_too_long",
    "model": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -2898,7 +2954,9 @@
      {
       "id": "l0",
       "name": "همکف",
-      "elevationMm": 0
+      "elevationMm": 0,
+      "hidden": false,
+      "locked": false
      }
     ],
     "elements": [
@@ -2949,6 +3007,47 @@
    "errors": [
     "invalid_opening"
    ]
+  },
+  {
+   "name": "levels_hidden_and_locked",
+   "model": {
+    "schemaVersion": 7,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [
+     {
+      "id": "l0",
+      "name": "همکف",
+      "elevationMm": 0,
+      "hidden": true,
+      "locked": false
+     },
+     {
+      "id": "l1",
+      "name": "اول",
+      "elevationMm": 3000,
+      "hidden": false,
+      "locked": true
+     }
+    ],
+    "elements": [],
+    "layers": [
+     {
+      "id": "layer-0",
+      "name": "لایه پایه",
+      "color": "#e6e9ec",
+      "visible": true,
+      "locked": false
+     }
+    ],
+    "drawings": [],
+    "axes": [],
+    "openings": []
+   },
+   "errors": []
   }
  ],
  "upgrades": [
@@ -2965,7 +3064,7 @@
     "elements": []
    },
    "to": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -3024,7 +3123,7 @@
     ]
    },
    "to": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -3034,7 +3133,9 @@
      {
       "id": "l0",
       "name": "همکف",
-      "elevationMm": 0
+      "elevationMm": 0,
+      "hidden": false,
+      "locked": false
      }
     ],
     "elements": [
@@ -3167,7 +3268,7 @@
     ]
    },
    "to": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -3177,7 +3278,9 @@
      {
       "id": "l0",
       "name": "همکف",
-      "elevationMm": 0
+      "elevationMm": 0,
+      "hidden": false,
+      "locked": false
      }
     ],
     "elements": [
@@ -3299,7 +3402,7 @@
     ]
    },
    "to": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -3357,7 +3460,7 @@
     "drawings": []
    },
    "to": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -3403,13 +3506,86 @@
     "axes": []
    },
    "to": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "units": "mm",
     "site": {
      "boundary": null,
      "northAngleDeg": null
     },
     "levels": [],
+    "elements": [],
+    "layers": [
+     {
+      "id": "layer-0",
+      "name": "لایه پایه",
+      "color": "#e6e9ec",
+      "visible": true,
+      "locked": false
+     }
+    ],
+    "drawings": [],
+    "axes": [],
+    "openings": []
+   }
+  },
+  {
+   "name": "levels_v6",
+   "from": {
+    "schemaVersion": 6,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [
+     {
+      "id": "l0",
+      "name": "همکف",
+      "elevationMm": 0
+     },
+     {
+      "id": "l1",
+      "name": "اول",
+      "elevationMm": 3000
+     }
+    ],
+    "elements": [],
+    "layers": [
+     {
+      "id": "layer-0",
+      "name": "لایه پایه",
+      "color": "#e6e9ec",
+      "visible": true,
+      "locked": false
+     }
+    ],
+    "drawings": [],
+    "axes": [],
+    "openings": []
+   },
+   "to": {
+    "schemaVersion": 7,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [
+     {
+      "id": "l0",
+      "name": "همکف",
+      "elevationMm": 0,
+      "hidden": false,
+      "locked": false
+     },
+     {
+      "id": "l1",
+      "name": "اول",
+      "elevationMm": 3000,
+      "hidden": false,
+      "locked": false
+     }
+    ],
     "elements": [],
     "layers": [
      {

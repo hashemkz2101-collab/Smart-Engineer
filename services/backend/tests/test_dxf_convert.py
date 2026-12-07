@@ -94,7 +94,7 @@ def test_layer_names_are_made_legal_and_unique():
 def test_site_and_walls_are_exported_as_closed_outlines():
     data = empty_model()
     data["site"]["boundary"] = [p(0, 0), p(10000, 0), p(10000, 8000)]
-    data["levels"] = [{"id": "g", "name": "G", "elevationMm": 0}]
+    data["levels"] = [{"id": "g", "name": "G", "elevationMm": 0, "hidden": False, "locked": False}]
     data["elements"] = [{"id": "w", "type": "wall", "levelId": "g", "locked": False,
                          "approval": "unapproved", "start": p(0, 0), "end": p(4000, 0),
                          "thicknessMm": 200, "heightMm": 3000}]
@@ -276,7 +276,7 @@ def _wall(id, x1, y1, x2, y2, level="g", thickness=200):
 
 def _wall_polylines(*walls):
     data = empty_model()
-    data["levels"] = [{"id": "g", "name": "G", "elevationMm": 0}, {"id": "u", "name": "U", "elevationMm": 3000}]
+    data["levels"] = [{"id": "g", "name": "G", "elevationMm": 0, "hidden": False, "locked": False}, {"id": "u", "name": "U", "elevationMm": 3000, "hidden": False, "locked": False}]
     data["elements"] = list(walls)
     _, primitives = convert.model_to_primitives(BuildingModel.model_validate(data))
     return [x for x in primitives if x["layer"] == "SE-WALLS"]
@@ -314,7 +314,7 @@ def _opening(id, wall="w", type="door", offset=1000, width=900, hinge="start", s
 
 def _model_with(walls, openings):
     data = empty_model()
-    data["levels"] = [{"id": "g", "name": "G", "elevationMm": 0}]
+    data["levels"] = [{"id": "g", "name": "G", "elevationMm": 0, "hidden": False, "locked": False}]
     data["elements"] = list(walls)
     data["openings"] = list(openings)
     model = BuildingModel.model_validate(data)
