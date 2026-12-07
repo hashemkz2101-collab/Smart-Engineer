@@ -362,7 +362,7 @@ test("grip edits refuse zero-length results, bad indexes, mixed fields and locke
   assert.throws(run("k", { point: { index: 0, to: P(1, 1) } }), code("drawing_locked"));
 });
 
-const level = (id: string, name: string, elevationMm: number) => ({ id, name, elevationMm });
+const level = (id: string, name: string, elevationMm: number) => ({ id, name, elevationMm, hidden: false, locked: false });
 
 test("levels: add, rename, change elevation, with trimmed unique names and whole millimetres", () => {
   let m = withDrawings();
@@ -460,7 +460,7 @@ test("sheet: scale bar is 30 to 80 mm and text and dimension sizes follow the sc
   assert.ok(sheet.items.some((i) => i.kind === "text" && i.text === "4.00"));
 });
 
-const wallModel = (): BuildingModel => ({ ...emptyModel(), levels: [{ id: "L1", name: "همکف", elevationMm: 0 }] });
+const wallModel = (): BuildingModel => ({ ...emptyModel(), levels: [{ id: "L1", name: "همکف", elevationMm: 0, hidden: false, locked: false }] });
 const wall = (id: string, over: Partial<import("@smart-engineer/building-model").Wall> = {}): import("@smart-engineer/building-model").Wall =>
   ({ id, type: "wall", levelId: "L1", locked: false, approval: "unapproved", start: P(0, 0), end: P(4000, 0), thicknessMm: 200, heightMm: 3000, ...over });
 
@@ -692,4 +692,16 @@ test("pickOpening: inside the gap of the opening, with the tolerance; none elsew
   assert.equal(pickOpening(m, P(1900, 0), 0)?.id, "o2"); // 1900 is the end of o1 and the start of o2
   assert.equal(pickOpening(m, P(1400, 5000), 100), null);
   assert.equal(pickOpening(m, P(1850, 0), 100)?.id, "o1"); // in o1, only close to o2
+});
+
+test("level view: hiding and locking a level is a command that can be undone", () => {
+  let h = createHistory(wallModel());
+  h = execute(h, { type: "updateLevel", id: "L1", changes: { hidden: true } });
+  h = execute(h, { type: "updateLevel", id: "L1", changes: { locked: true } });
+  assert.deepEqual([h.present.levels[0]!.hidden, h.present.levels[0]!.locked], [true, true]);
+  assert.deepEqual(checkModel(h.present), []);
+  h = undo(h);
+  assert.deepEqual([h.present.levels[0]!.hidden, h.present.levels[0]!.locked], [true, false]);
+  h = undo(h);
+  assert.deepEqual([h.present.levels[0]!.hidden, h.present.levels[0]!.locked], [false, false]);
 });

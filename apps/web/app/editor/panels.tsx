@@ -125,12 +125,12 @@ export function Levels({ model, hidden, locked, onToggle, active, onActive, run,
     let n = model.levels.length + 1;
     while (names.has(`طبقه ${n}`)) n += 1;
     const top = model.levels.reduce((m, l) => Math.max(m, l.elevationMm), -Infinity);
-    run({ type: "addLevel", level: { id: newId(), name: `طبقه ${n}`, elevationMm: model.levels.length ? top + 3000 : 0 } });
+    run({ type: "addLevel", level: { id: newId(), name: `طبقه ${n}`, elevationMm: model.levels.length ? top + 3000 : 0, hidden: false, locked: false } });
   };
   return (
     <>
       <h2>طبقه‌ها</h2>
-      <p className="note">اجزای تازه روی طبقه فعال قرار می‌گیرند. نمایش و قفل طبقه فقط در همین نشست ویرایشگر اعمال می‌شود و ذخیره نمی‌شود.</p>
+      <p className="note">اجزای تازه روی طبقه فعال قرار می‌گیرند. نمایش و قفل طبقه همراه پروژه ذخیره می‌شود؛ طبقهٔ پنهان دیده و چاپ نمی‌شود و طبقهٔ قفل‌شده ویرایش نمی‌شود.</p>
       <ul className="levels">
         <li><label><input type="radio" name="level" aria-label="طبقه فعال: بدون طبقه" checked={active === null}
           onChange={() => onActive(null)} />بدون طبقه</label></li>

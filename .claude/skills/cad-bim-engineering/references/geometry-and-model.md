@@ -1,8 +1,11 @@
 # Geometry and model
 
-## Model schema v3
+## Model schema v7
 
-`{schemaVersion: 3, units: "mm", site: {boundary, northAngleDeg}, levels, elements, layers, drawings}`
+`{schemaVersion: 7, units: "mm", site: {boundary, northAngleDeg}, levels, elements, layers, drawings, axes, openings}`
+
+- `levels`: `{id, name, elevationMm, hidden, locked}`; `hidden` and `locked` are the saved level view (not shown or printed / not editable), not building data.
+- `openings`: doors and windows `{id, type, wallId, locked, offsetMm, widthMm, heightMm, sillMm, hinge, swing}`; `offsetMm` is measured from the start of the host wall.
 
 - `elements`: walls only (`start`, `end`, `thicknessMm`, `heightMm`, `levelId`, `approval`).
 - `drawings`: `line`, `polyline`, `curve` (Catmull-Rom), `circle`, `arc` (counter-clockwise,

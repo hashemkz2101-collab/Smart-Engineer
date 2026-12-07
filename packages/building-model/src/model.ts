@@ -1,6 +1,6 @@
 import { GeometryError, MAX_COORD_MM, isValidPoint, validatePolygon, type Point } from "./geometry.js";
 
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 export const MAX_AXES = 500;
 export const MAX_AXIS_LABEL = 20;
 export const MAX_TEXT_LENGTH = 500;
@@ -14,7 +14,11 @@ export const MAX_OPENINGS = 50_000;
 
 export type ApprovalStatus = "unapproved" | "approved";
 
-export interface Level { id: string; name: string; elevationMm: number }
+/**
+ * `hidden`: the level is not shown or printed and cannot be picked; `locked`: nothing on it can be edited.
+ * Both are a view of the project that is saved with it; they say nothing about the building.
+ */
+export interface Level { id: string; name: string; elevationMm: number; hidden: boolean; locked: boolean }
 
 export interface Wall {
   id: string;
@@ -104,18 +108,15 @@ export function defaultLayer(): Layer {
 export function upgradeModel(raw: unknown): BuildingModel {
   const version = (raw as { schemaVersion?: unknown } | null)?.schemaVersion;
   if (version === SCHEMA_VERSION) return raw as BuildingModel;
-  if (version === 5) { // version 6 added the openings
-    return { ...(raw as object), schemaVersion: SCHEMA_VERSION, openings: [] } as unknown as BuildingModel;
-  }
-  if (version === 2 || version === 3 || version === 4) {
-    // versions 3 and 4 only added drawing types; version 5 added the axes
-    return { ...(raw as object), schemaVersion: SCHEMA_VERSION, axes: [], openings: [] } as unknown as BuildingModel;
-  }
-  if (version === 1) {
-    return { ...(raw as object), schemaVersion: SCHEMA_VERSION,
-      layers: [defaultLayer()], drawings: [], axes: [], openings: [] } as unknown as BuildingModel;
-  }
-  throw new Error("unsupported_schema_version");
+  if (typeof version !== "number" || !Number.isInteger(version) || version < 1 || version > 6) throw new Error("unsupported_schema_version");
+  // one step at a time: 2 added layers and drawings, 3 and 4 only drawing types, 5 the axes, 6 the openings, 7 the level view
+  let m = raw as Record<string, unknown>;
+  if (version === 1) m = { ...m, layers: [defaultLayer()], drawings: [] };
+  if (version <= 4) m = { ...m, axes: [] };
+  if (version <= 5) m = { ...m, openings: [] };
+  m = { ...m, schemaVersion: SCHEMA_VERSION,
+    levels: Array.isArray(m.levels) ? m.levels.map((l: object) => ({ ...l, hidden: false, locked: false })) : m.levels };
+  return m as unknown as BuildingModel;
 }
 
 /**

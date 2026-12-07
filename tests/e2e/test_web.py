@@ -530,7 +530,7 @@ def levels(page) -> None:
 
 
 def level_view(page) -> None:
-    """A level can be hidden and locked in the editor session; hidden drawings are not counted or picked."""
+    """A level can be hidden and locked, and the view is saved; hidden drawings are not counted or picked."""
     total = lambda: int(re.search(r"اجزا: (\d+) —", page.get_by_text(re.compile(r"اجزا: \d+ —")).inner_text()).group(1))  # noqa: E731
     page.get_by_label("طبقه فعال: اول").check()
     button(page, "خط").click()
@@ -560,6 +560,21 @@ def level_view(page) -> None:
     button(page, "پاک‌کردن").click()  # the focus is on the checkbox, so the Delete key would not reach the editor
     expect(page.get_by_text(f"اجزا: {base - 1} —")).to_be_visible()
     button(page, "واگرد").click()
+    expect(page.get_by_text(f"اجزا: {base} —")).to_be_visible()
+    # the view is saved with the project and comes back after a reload
+    locked = page.get_by_label("قفل طبقه: اول")
+    locked.check()
+    shown.uncheck()
+    button(page, "ذخیره").click()
+    expect(page.get_by_test_id("save-state")).to_contain_text("بدون تغییر")
+    page.reload()
+    open_editor(page)
+    expect(page.get_by_label("قفل طبقه: اول")).to_be_checked()
+    expect(page.get_by_label("نمایش طبقه: اول")).not_to_be_checked()
+    expect(page.get_by_text(f"اجزا: {base - 1} —")).to_be_visible()
+    # and changed back
+    page.get_by_label("نمایش طبقه: اول").check()
+    page.get_by_label("قفل طبقه: اول").uncheck()
     expect(page.get_by_text(f"اجزا: {base} —")).to_be_visible()
     button(page, "ذخیره").click()
     expect(page.get_by_test_id("save-state")).to_contain_text("بدون تغییر")

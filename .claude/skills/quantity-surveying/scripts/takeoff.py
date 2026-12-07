@@ -55,8 +55,8 @@ def load_rates(raw):
 
 
 def takeoff(model, rates_raw=None):
-    if not isinstance(model, dict) or model.get("schemaVersion") not in (3, 4, 5, 6) or model.get("units") != "mm":
-        raise InputError('model: needs schemaVersion 3, 4, 5 or 6 and units "mm"')
+    if not isinstance(model, dict) or model.get("schemaVersion") not in (3, 4, 5, 6, 7) or model.get("units") != "mm":
+        raise InputError('model: needs schemaVersion 3, 4, 5, 6 or 7 and units "mm"')
     meta, rates = load_rates(rates_raw) if rates_raw is not None else (None, {})
     levels = {lv["id"]: lv["name"] for lv in model["levels"]}
     warnings, groups, seen, wall_level = [], {}, set(), {}
