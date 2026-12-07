@@ -304,3 +304,78 @@ def test_separate_walls_and_walls_on_other_levels_stay_separate_outlines():
     assert [len(x["points"]) for x in result] == [4, 4] and all(x["closed"] for x in result)
     over = _wall_polylines(_wall("a", 0, 0, 4000, 0), _wall("b", 0, 0, 4000, 0, level="u"))
     assert len(over) == 2
+
+
+def _opening(id, wall="w", type="door", offset=1000, width=900, hinge="start", swing="left"):
+    return {"id": id, "type": type, "wallId": wall, "locked": False, "offsetMm": offset, "widthMm": width,
+            "heightMm": 2100 if type == "door" else 1200, "sillMm": 0 if type == "door" else 900,
+            "hinge": hinge, "swing": swing}
+
+
+def _model_with(walls, openings):
+    data = empty_model()
+    data["levels"] = [{"id": "g", "name": "G", "elevationMm": 0}]
+    data["elements"] = list(walls)
+    data["openings"] = list(openings)
+    model = BuildingModel.model_validate(data)
+    assert check_model(model) == []
+    return model
+
+
+def _length(lines):
+    return sum(math.dist(a, b) for points, closed in lines
+               for a, b in zip(points, points[1:] + (points[:1] if closed else [])))
+
+
+def test_wall_pieces_and_edges_stop_at_the_jambs_of_an_opening():
+    # the same numbers as the "wall pieces and edges" test of the TypeScript engine
+    from app.modules.dxf_exchange.walls import wall_outlines, wall_pieces, wall_polylines
+    wall = _model_with([_wall("w", 0, 0, 4000, 0)], [_opening("o")])
+    w, o = wall.elements[0], wall.openings
+    outline = wall_outlines(wall.elements)["w"]
+    assert len(wall_pieces(w, outline, o)) == 2
+    assert len(wall_pieces(w, outline, [])) == 1
+    assert _length(wall_polylines(wall.elements)) == 8400
+    assert _length(wall_polylines(wall.elements, o)) == 8400 - 1800 + 400
+    # an opening at the very end leaves one piece; touching openings leave no sliver between them
+    at_end = _model_with([_wall("w", 0, 0, 4000, 0)], [_opening("a", offset=0)])
+    assert len(wall_pieces(w, outline, at_end.openings)) == 1
+    touching = _model_with([_wall("w", 0, 0, 4000, 0)], [_opening("a", offset=500), _opening("b", offset=1400)])
+    assert len(wall_pieces(w, outline, touching.openings)) == 2
+
+
+def test_a_mitred_end_is_kept_on_the_first_and_last_piece():
+    from app.modules.dxf_exchange.walls import wall_outlines, wall_pieces
+    model = _model_with([_wall("w", 0, 0, 4000, 0), _wall("b", 4000, 0, 4000, 3000)], [_opening("o", offset=500)])
+    outline = wall_outlines(model.elements)["w"]
+    pieces = wall_pieces(model.elements[0], outline, model.openings)
+    assert any(abs(x - 4100) < 1e-6 and abs(y + 100) < 1e-6 for x, y in pieces[1])
+
+
+def test_opening_symbols_match_the_typescript_engine():
+    from app.modules.dxf_exchange.walls import opening_symbol
+    model = _model_with([_wall("w", 0, 0, 4000, 0)], [
+        _opening("win", type="window", offset=1000, width=1200),
+        _opening("d1", offset=2500), _opening("d2", offset=3400, width=600, hinge="end", swing="right")])
+    w = model.elements[0]
+    win, left, right = (opening_symbol(w, o) for o in model.openings)
+    assert win == ([((1000, 100), (2200, 100)), ((1000, 0), (2200, 0)), ((1000, -100), (2200, -100))], [])
+    assert left == ([((2500, 100), (2500, 1000))], [((2500, 100), 900, 0.0, 90.0)])
+    assert right == ([((4000, -100), (4000, -700))], [((4000, -100), 600, 180.0, 90.0)])
+
+
+def test_openings_are_exported_on_their_own_layer_as_lines_and_arcs():
+    model = _model_with([_wall("w", 0, 0, 4000, 0)], [_opening("d"), _opening("win", type="window", offset=2000)])
+    layers, primitives = convert.model_to_primitives(model)
+    assert [x["name"] for x in layers][-2:] == ["SE-WALLS", "SE-OPENINGS"]
+    mine = [x for x in primitives if x["layer"] == "SE-OPENINGS"]
+    assert [x["type"] for x in mine] == ["line", "arc", "line", "line", "line"]
+    arc = mine[1]
+    assert (arc["center"], arc["radius"], arc["start"], arc["end"]) == ((1000.0, 100.0), 900, 0.0, 90.0)
+    # no openings, no layer; a layer of the user's with that name is renamed
+    plain, _ = convert.model_to_primitives(_model_with([_wall("w", 0, 0, 4000, 0)], []))
+    assert [x["name"] for x in plain][-1] == "SE-WALLS"
+    data = empty_model()
+    data["layers"][0]["name"] = "se-openings"
+    names = [x["name"] for x in convert.model_to_primitives(BuildingModel.model_validate(data))[0]]
+    assert names == ["se-openings_2"]

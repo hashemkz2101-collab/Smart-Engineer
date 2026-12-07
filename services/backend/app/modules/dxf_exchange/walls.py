@@ -1,6 +1,8 @@
 """Wall outlines for DXF export. A port of packages/cad-engine/src/walls.ts (wallOutlines, wallEdges):
 walls of one level that meet are mitred or cut back, and only the outer boundary is kept, so a CAD
-drawing has no lines inside a junction. Keep the two in step."""
+drawing has no lines inside a junction. A wall with doors or windows is taken as the solid pieces between
+them (wall_pieces, a port of wallPieces in openings.ts), and opening_symbol ports openingSymbol. Keep the
+two in step."""
 import math
 
 MIN_SINE = 0.1
@@ -111,6 +113,78 @@ def wall_outlines(walls: list) -> dict:
     return outlines
 
 
+def _clip(ring: list, f, bound: float, keep_ge: bool) -> list:
+    """The ring clipped to the half-plane f(p) >= bound (keep_ge) or f(p) <= bound."""
+    sign = 1 if keep_ge else -1
+    out = []
+    for i, a in enumerate(ring):
+        b = ring[(i + 1) % len(ring)]
+        ga, gb = sign * (f(a) - bound), sign * (f(b) - bound)
+        if ga >= 0:
+            out.append(a)
+        if (ga > 0 and gb < 0) or (ga < 0 and gb > 0):
+            t = ga / (ga - gb)
+            out.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+    return out
+
+
+def wall_pieces(w, outline: list, openings) -> list:
+    """The solid parts of a wall outline between its openings, each a ring in the corner order of the
+    outline. The first and last piece keep the (mitred or cut back) ends of the outline."""
+    mine = sorted((o for o in openings if o.wallId == w.id), key=lambda o: o.offsetMm)
+    if not mine:
+        return [outline]
+    d = _unit(_start(w), _end(w))
+
+    def along(p):
+        return (p[0] - w.start.x) * d[0] + (p[1] - w.start.y) * d[1]
+
+    spans, low = [], -math.inf
+    for o in mine:
+        spans.append((low, o.offsetMm))
+        low = o.offsetMm + o.widthMm
+    spans.append((low, math.inf))
+    out = []
+    for low, high in spans:
+        if high - low < MIN_PIECE_MM:
+            continue
+        ring = outline
+        if low != -math.inf:
+            ring = _clip(ring, along, low, True)
+        if high != math.inf and ring:
+            ring = _clip(ring, along, high, False)
+        if len(ring) >= 3:
+            out.append(ring)
+    return out
+
+
+def opening_symbol(w, o) -> tuple:
+    """(segments, arcs) of the plan symbol of an opening, in millimetres. A window: the two faces and the
+    centre line across the opening. A door: the leaf, open at 90 degrees from its hinge on the face of the
+    swing side, and the arc of its free end as (centre, radius, start degrees, sweep degrees)."""
+    d = _unit(_start(w), _end(w))
+    n = _left(d)
+    half = w.thicknessMm / 2
+    a0, a1 = o.offsetMm, o.offsetMm + o.widthMm
+
+    def at(along, side):
+        return (w.start.x + d[0] * along + n[0] * side, w.start.y + d[1] * along + n[1] * side)
+
+    if o.type == "window":
+        return [(at(a0, side), at(a1, side)) for side in (half, 0, -half)], []
+    sign = 1 if o.swing == "left" else -1
+    hinge = at(a0 if o.hinge == "start" else a1, sign * half)
+    tip = (hinge[0] + n[0] * sign * o.widthMm, hinge[1] + n[1] * sign * o.widthMm)
+    closed = d if o.hinge == "start" else (-d[0], -d[1])
+    opened = (n[0] * sign, n[1] * sign)
+
+    def angle(v):
+        return math.degrees(math.atan2(v[1], v[0])) % 360
+
+    start = angle(closed) if _cross(closed, opened) > 0 else angle(opened)
+    return [(hinge, tip)], [(hinge, o.widthMm, start, 90.0)]
+
+
 def _inside(p, ring) -> bool:
     inside = False
     j = len(ring) - 1
@@ -140,17 +214,17 @@ def _touch_params(a, b, c, d) -> list:
     return [t for t in out if EDGE_EPS < t < 1 - EDGE_EPS]
 
 
-def wall_edges(walls: list) -> list:
+def wall_edges(walls: list, openings=()) -> list:
     """The outer boundary of the walls of each level as ((x, y), (x, y)) pieces."""
-    return [piece for level in _edges_by_level(walls) for piece in level]
+    return [piece for level in _edges_by_level(walls, openings) for piece in level]
 
 
-def _edges_by_level(walls: list) -> list:
+def _edges_by_level(walls: list, openings=()) -> list:
     outlines = wall_outlines(walls)
     levels: dict = {}
     for w in walls:
         if not _flat(w):
-            levels.setdefault(w.levelId, []).append(outlines[w.id])
+            levels.setdefault(w.levelId, []).extend(wall_pieces(w, outlines[w.id], openings))
     result = []
     for rings in levels.values():
         out = []
@@ -188,10 +262,10 @@ def _edges_by_level(walls: list) -> list:
     return result
 
 
-def wall_polylines(walls: list) -> list:
+def wall_polylines(walls: list, openings=()) -> list:
     """The boundary pieces joined into polylines: [(points, closed)], points rounded to 0.001 mm.
     Each level is joined on its own, so walls on different levels never merge."""
-    return [line for pieces in _edges_by_level(walls) for line in _join(pieces)]
+    return [line for pieces in _edges_by_level(walls, openings) for line in _join(pieces)]
 
 
 def _join(pieces: list) -> list:
