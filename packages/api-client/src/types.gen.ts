@@ -29,7 +29,8 @@ export type BuildingModel = {
   elements: Array<Wall>;
   layers: Array<Layer>;
   levels: Array<Level>;
-  schemaVersion: 5;
+  openings: Array<Opening>;
+  schemaVersion: 6;
   site: Site;
   units: "mm";
 };
@@ -126,6 +127,19 @@ export type LoginIn = {
 
 export type NameIn = {
   name: string;
+};
+
+export type Opening = {
+  heightMm: number;
+  hinge: "start" | "end";
+  id: string;
+  locked: boolean;
+  offsetMm: number;
+  sillMm: number;
+  swing: "left" | "right";
+  type: "door" | "window";
+  wallId: string;
+  widthMm: number;
 };
 
 export type Point = {

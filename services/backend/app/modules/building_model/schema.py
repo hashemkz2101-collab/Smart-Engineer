@@ -1,11 +1,11 @@
-"""Building model schema, version 3. Mirrors packages/building-model/src/model.ts."""
+"""Building model schema, version 6. Mirrors packages/building-model/src/model.ts."""
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from .geometry import MAX_COORD_MM, GeometryError, is_valid_point, validate_polygon
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 MAX_AXES = 500
 MAX_AXIS_LABEL = 20
 MAX_TEXT_LENGTH = 500
@@ -15,6 +15,7 @@ MAX_DRAWINGS = 20_000
 MAX_POLYLINE_POINTS = 5000
 MAX_LEVELS = 200
 MAX_ELEMENTS = 20_000
+MAX_OPENINGS = 50_000
 MAX_VERTICES_INPUT = 1000
 
 NO_NUL = r"^[^\x00]*$"
@@ -52,6 +53,22 @@ class Wall(Strict):
     end: Point
     thicknessMm: int = Field(gt=0, le=MAX_COORD_MM)
     heightMm: int = Field(gt=0, le=MAX_COORD_MM)
+
+
+class Opening(Strict):
+    """Version 6. A door or window in a wall. offsetMm is where it starts along the wall (from the wall's
+    start point). For a door, hinge is the end of the opening the leaf is hinged at and swing the side of
+    the wall (looking from start to end) the leaf opens to; a window ignores both."""
+    id: Id
+    type: Literal["door", "window"]
+    wallId: Id
+    locked: bool
+    offsetMm: int = Field(ge=0, le=MAX_COORD_MM)
+    widthMm: int = Field(gt=0, le=MAX_COORD_MM)
+    heightMm: int = Field(gt=0, le=MAX_COORD_MM)
+    sillMm: int = Field(ge=0, le=MAX_COORD_MM)
+    hinge: Literal["start", "end"]
+    swing: Literal["left", "right"]
 
 
 class Layer(Strict):
@@ -136,7 +153,7 @@ class Axis(Strict):
 
 
 class BuildingModel(Strict):
-    schemaVersion: Literal[5]
+    schemaVersion: Literal[6]
     units: Literal["mm"]
     site: Site
     levels: list[Level] = Field(max_length=MAX_LEVELS)
@@ -144,6 +161,7 @@ class BuildingModel(Strict):
     layers: list[Layer] = Field(max_length=MAX_LAYERS)
     drawings: list[Drawing] = Field(max_length=MAX_DRAWINGS)
     axes: list[Axis] = Field(max_length=MAX_AXES)
+    openings: list[Opening] = Field(max_length=MAX_OPENINGS)
 
 
 def empty_model() -> dict:
@@ -156,6 +174,7 @@ def empty_model() -> dict:
         "layers": [default_layer()],
         "drawings": [],
         "axes": [],
+        "openings": [],
     }
 
 
@@ -169,11 +188,13 @@ def upgrade_model(raw: dict) -> dict:
     version = raw.get("schemaVersion")
     if version == SCHEMA_VERSION:
         return raw
+    if version == 5:  # 6 added the openings
+        return {**raw, "schemaVersion": SCHEMA_VERSION, "openings": []}
     if version in (2, 3, 4):  # 3 and 4 only added drawing types; 5 added the axes
-        return {**raw, "schemaVersion": SCHEMA_VERSION, "axes": []}
+        return {**raw, "schemaVersion": SCHEMA_VERSION, "axes": [], "openings": []}
     if version == 1:
         return {**raw, "schemaVersion": SCHEMA_VERSION,
-                "layers": [default_layer()], "drawings": [], "axes": []}
+                "layers": [default_layer()], "drawings": [], "axes": [], "openings": []}
     raise ValueError("unsupported_schema_version")
 
 
@@ -216,7 +237,7 @@ def check_model(m: BuildingModel) -> list[str]:
     errors: list[str] = []
     if not m.layers:
         errors.append("no_layers")
-    ids = [i.id for group in (m.levels, m.elements, m.layers, m.drawings, m.axes) for i in group]
+    ids = [i.id for group in (m.levels, m.elements, m.layers, m.drawings, m.axes, m.openings) for i in group]
     if len(set(ids)) != len(ids):
         errors.append("duplicate_id")
     if m.site.boundary is not None:
@@ -248,4 +269,32 @@ def check_model(m: BuildingModel) -> list[str]:
     labels = [a.label.strip().lower() for a in m.axes]
     if len(set(labels)) != len(labels):
         errors.append("duplicate_axis_label")
+    walls = {w.id: w for w in m.elements}
+    if any(o.wallId not in walls for o in m.openings):
+        errors.append("unknown_wall")
+    if any(_opening_error(o, walls.get(o.wallId)) for o in m.openings):
+        errors.append("invalid_opening")
+    if _overlapping_openings(m.openings):
+        errors.append("overlapping_openings")
     return errors
+
+
+def _opening_error(o, wall) -> bool:
+    """True when the opening is taller than its wall or reaches beyond the wall's length (exact, in mm)."""
+    if wall is None:
+        return False  # reported as unknown_wall
+    if o.sillMm + o.heightMm > wall.heightMm:
+        return True
+    dx, dy = wall.end.x - wall.start.x, wall.end.y - wall.start.y
+    return (o.offsetMm + o.widthMm) ** 2 > dx * dx + dy * dy
+
+
+def _overlapping_openings(openings) -> bool:
+    by_wall: dict = {}
+    for o in openings:
+        by_wall.setdefault(o.wallId, []).append(o)
+    for group in by_wall.values():
+        group.sort(key=lambda o: o.offsetMm)
+        if any(a.offsetMm + a.widthMm > b.offsetMm for a, b in zip(group, group[1:])):
+            return True
+    return False

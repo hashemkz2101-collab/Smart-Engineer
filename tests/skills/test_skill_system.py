@@ -248,7 +248,28 @@ class Takeoff(TempCase):
         model = {**self.model(), "schemaVersion": 5, "axes": []}
         self.assertEqual(takeoff.takeoff(model)["rows"], takeoff.takeoff(self.model())["rows"])
         with self.assertRaises(takeoff.InputError):
-            takeoff.takeoff({**self.model(), "schemaVersion": 6})
+            takeoff.takeoff({**self.model(), "schemaVersion": 7})
+
+    def test_openings_are_counted_and_measured_but_not_deducted(self):
+        def opening(id, kind, width, height, wall="w1"):
+            return {"id": id, "type": kind, "wallId": wall, "locked": False, "offsetMm": 0, "widthMm": width,
+                    "heightMm": height, "sillMm": 0, "hinge": "start", "swing": "left"}
+        model = {**self.model(), "schemaVersion": 6, "axes": [], "openings": [
+            opening("d1", "door", 900, 2100), opening("d2", "door", 1000, 2100, "w2"),
+            opening("x1", "window", 1200, 1200)]}
+        result = takeoff.takeoff(model)
+        rows = {r["item"]: r for r in result["rows"]}
+        self.assertEqual(rows["door_count"]["net_quantity"], "2.000")
+        self.assertEqual(rows["door_area_m2"]["net_quantity"], "3.990")
+        self.assertEqual(rows["window_count"]["net_quantity"], "1.000")
+        self.assertEqual(rows["window_area_m2"]["net_quantity"], "1.440")
+        self.assertEqual(rows["door_count"]["sources"], ["d1", "d2"])
+        self.assertEqual(rows["wall_face_area_m2"]["net_quantity"], "30.000")  # walls stay gross
+        self.assertIn("openings are counted and measured separately", " ".join(result["warnings"]))
+        with self.assertRaises(takeoff.InputError):
+            takeoff.takeoff({**model, "openings": [opening("d1", "door", 900, 2100, "nope")]})
+        with self.assertRaises(takeoff.InputError):
+            takeoff.takeoff({**model, "openings": [opening("d1", "door", 0, 2100)]})
 
     def test_cost_needs_sourced_rates(self):
         with self.assertRaises(takeoff.InputError):

@@ -328,7 +328,7 @@
   {
    "name": "empty",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -346,14 +346,15 @@
      }
     ],
     "drawings": [],
-    "axes": []
+    "axes": [],
+    "openings": []
    },
    "errors": []
   },
   {
    "name": "valid",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -395,14 +396,15 @@
      }
     ],
     "drawings": [],
-    "axes": []
+    "axes": [],
+    "openings": []
    },
    "errors": []
   },
   {
    "name": "duplicate_id",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -444,7 +446,8 @@
      }
     ],
     "drawings": [],
-    "axes": []
+    "axes": [],
+    "openings": []
    },
    "errors": [
     "duplicate_id"
@@ -453,7 +456,7 @@
   {
    "name": "unknown_level",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -495,7 +498,8 @@
      }
     ],
     "drawings": [],
-    "axes": []
+    "axes": [],
+    "openings": []
    },
    "errors": [
     "unknown_level"
@@ -504,7 +508,7 @@
   {
    "name": "zero_wall",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -546,7 +550,8 @@
      }
     ],
     "drawings": [],
-    "axes": []
+    "axes": [],
+    "openings": []
    },
    "errors": [
     "zero_length_wall"
@@ -555,7 +560,7 @@
   {
    "name": "bad_site",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": [
@@ -590,7 +595,8 @@
      }
     ],
     "drawings": [],
-    "axes": []
+    "axes": [],
+    "openings": []
    },
    "errors": [
     "site_self_intersection"
@@ -599,7 +605,7 @@
   {
    "name": "bad_elevation",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -623,7 +629,8 @@
      }
     ],
     "drawings": [],
-    "axes": []
+    "axes": [],
+    "openings": []
    },
    "errors": [
     "invalid_elevation"
@@ -632,7 +639,7 @@
   {
    "name": "all_drawings",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -724,14 +731,15 @@
       "radiusMm": 10
      }
     ],
-    "axes": []
+    "axes": [],
+    "openings": []
    },
    "errors": []
   },
   {
    "name": "unknown_layer",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -789,7 +797,8 @@
       }
      }
     ],
-    "axes": []
+    "axes": [],
+    "openings": []
    },
    "errors": [
     "unknown_layer"
@@ -798,7 +807,7 @@
   {
    "name": "unknown_drawing_level",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -856,7 +865,8 @@
       }
      }
     ],
-    "axes": []
+    "axes": [],
+    "openings": []
    },
    "errors": [
     "unknown_drawing_level"
@@ -865,7 +875,7 @@
   {
    "name": "zero_line",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -923,7 +933,8 @@
       }
      }
     ],
-    "axes": []
+    "axes": [],
+    "openings": []
    },
    "errors": [
     "degenerate_drawing"
@@ -932,7 +943,7 @@
   {
    "name": "short_closed_polyline",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -993,7 +1004,8 @@
       "closed": true
      }
     ],
-    "axes": []
+    "axes": [],
+    "openings": []
    },
    "errors": [
     "degenerate_drawing"
@@ -1002,7 +1014,7 @@
   {
    "name": "repeated_closing_point",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1071,7 +1083,8 @@
       "closed": true
      }
     ],
-    "axes": []
+    "axes": [],
+    "openings": []
    },
    "errors": [
     "degenerate_drawing"
@@ -1080,7 +1093,7 @@
   {
    "name": "zero_radius",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1135,7 +1148,8 @@
       "radiusMm": 0
      }
     ],
-    "axes": []
+    "axes": [],
+    "openings": []
    },
    "errors": [
     "degenerate_drawing"
@@ -1144,7 +1158,7 @@
   {
    "name": "far_circle",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1199,7 +1213,8 @@
       "radiusMm": 20000000
      }
     ],
-    "axes": []
+    "axes": [],
+    "openings": []
    },
    "errors": [
     "invalid_drawing_coordinate"
@@ -1208,7 +1223,7 @@
   {
    "name": "no_layers",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1242,7 +1257,8 @@
     ],
     "layers": [],
     "drawings": [],
-    "axes": []
+    "axes": [],
+    "openings": []
    },
    "errors": [
     "no_layers"
@@ -1251,7 +1267,7 @@
   {
    "name": "duplicate_drawing_id",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1309,7 +1325,8 @@
       }
      }
     ],
-    "axes": []
+    "axes": [],
+    "openings": []
    },
    "errors": [
     "duplicate_id"
@@ -1318,7 +1335,7 @@
   {
    "name": "arc_and_curve",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1397,14 +1414,15 @@
       "closed": false
      }
     ],
-    "axes": []
+    "axes": [],
+    "openings": []
    },
    "errors": []
   },
   {
    "name": "arc_without_sweep",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1461,7 +1479,8 @@
       "endDeg": 0
      }
     ],
-    "axes": []
+    "axes": [],
+    "openings": []
    },
    "errors": [
     "degenerate_drawing"
@@ -1470,7 +1489,7 @@
   {
    "name": "arc_zero_radius",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1527,7 +1546,8 @@
       "endDeg": 90.5
      }
     ],
-    "axes": []
+    "axes": [],
+    "openings": []
    },
    "errors": [
     "degenerate_drawing"
@@ -1536,7 +1556,7 @@
   {
    "name": "short_curve",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1593,7 +1613,8 @@
       "closed": false
      }
     ],
-    "axes": []
+    "axes": [],
+    "openings": []
    },
    "errors": [
     "degenerate_drawing"
@@ -1602,7 +1623,7 @@
   {
    "name": "text_and_dimension",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1651,14 +1672,15 @@
       "locked": false
      }
     ],
-    "axes": []
+    "axes": [],
+    "openings": []
    },
    "errors": []
   },
   {
    "name": "dimension_valid_negative_offset",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1693,14 +1715,15 @@
       "locked": false
      }
     ],
-    "axes": []
+    "axes": [],
+    "openings": []
    },
    "errors": []
   },
   {
    "name": "text_blank",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1733,7 +1756,8 @@
       "locked": false
      }
     ],
-    "axes": []
+    "axes": [],
+    "openings": []
    },
    "errors": [
     "degenerate_drawing"
@@ -1742,7 +1766,7 @@
   {
    "name": "text_zero_height",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1775,7 +1799,8 @@
       "locked": false
      }
     ],
-    "axes": []
+    "axes": [],
+    "openings": []
    },
    "errors": [
     "degenerate_drawing"
@@ -1784,7 +1809,7 @@
   {
    "name": "text_too_tall",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1817,7 +1842,8 @@
       "locked": false
      }
     ],
-    "axes": []
+    "axes": [],
+    "openings": []
    },
    "errors": [
     "invalid_drawing_coordinate"
@@ -1826,7 +1852,7 @@
   {
    "name": "dimension_same_points",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1861,7 +1887,8 @@
       "locked": false
      }
     ],
-    "axes": []
+    "axes": [],
+    "openings": []
    },
    "errors": [
     "degenerate_drawing"
@@ -1870,7 +1897,7 @@
   {
    "name": "dimension_huge_offset",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1905,7 +1932,8 @@
       "locked": false
      }
     ],
-    "axes": []
+    "axes": [],
+    "openings": []
    },
    "errors": [
     "invalid_drawing_coordinate"
@@ -1914,7 +1942,7 @@
   {
    "name": "axes_valid",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1957,14 +1985,15 @@
        "y": 9000
       }
      }
-    ]
+    ],
+    "openings": []
    },
    "errors": []
   },
   {
    "name": "axis_blank_label",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -1995,7 +2024,8 @@
        "y": 0
       }
      }
-    ]
+    ],
+    "openings": []
    },
    "errors": [
     "invalid_axis"
@@ -2004,7 +2034,7 @@
   {
    "name": "axis_zero_length",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -2035,7 +2065,8 @@
        "y": 5
       }
      }
-    ]
+    ],
+    "openings": []
    },
    "errors": [
     "invalid_axis"
@@ -2044,7 +2075,7 @@
   {
    "name": "axis_label_too_long",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -2075,7 +2106,8 @@
        "y": 0
       }
      }
-    ]
+    ],
+    "openings": []
    },
    "errors": [
     "invalid_axis"
@@ -2084,7 +2116,7 @@
   {
    "name": "axis_out_of_range",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -2115,7 +2147,8 @@
        "y": 0
       }
      }
-    ]
+    ],
+    "openings": []
    },
    "errors": [
     "invalid_axis"
@@ -2124,7 +2157,7 @@
   {
    "name": "axis_duplicate_label",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -2167,7 +2200,8 @@
        "y": 5
       }
      }
-    ]
+    ],
+    "openings": []
    },
    "errors": [
     "duplicate_axis_label"
@@ -2176,7 +2210,7 @@
   {
    "name": "axis_duplicate_id",
    "model": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -2219,10 +2253,701 @@
        "y": 5
       }
      }
+    ],
+    "openings": []
+   },
+   "errors": [
+    "duplicate_id"
+   ]
+  },
+  {
+   "name": "openings_valid",
+   "model": {
+    "schemaVersion": 6,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [
+     {
+      "id": "l0",
+      "name": "همکف",
+      "elevationMm": 0
+     }
+    ],
+    "elements": [
+     {
+      "id": "w1",
+      "type": "wall",
+      "levelId": "l0",
+      "locked": false,
+      "approval": "unapproved",
+      "start": {
+       "x": 0,
+       "y": 0
+      },
+      "end": {
+       "x": 3000,
+       "y": 0
+      },
+      "thicknessMm": 200,
+      "heightMm": 3000
+     }
+    ],
+    "layers": [
+     {
+      "id": "layer-0",
+      "name": "لایه پایه",
+      "color": "#e6e9ec",
+      "visible": true,
+      "locked": false
+     }
+    ],
+    "drawings": [],
+    "axes": [],
+    "openings": [
+     {
+      "id": "o1",
+      "type": "door",
+      "wallId": "w1",
+      "locked": false,
+      "offsetMm": 500,
+      "widthMm": 900,
+      "heightMm": 2100,
+      "sillMm": 0,
+      "hinge": "start",
+      "swing": "left"
+     },
+     {
+      "id": "o2",
+      "type": "window",
+      "wallId": "w1",
+      "locked": false,
+      "offsetMm": 1800,
+      "widthMm": 1200,
+      "heightMm": 1200,
+      "sillMm": 900,
+      "hinge": "start",
+      "swing": "left"
+     }
+    ]
+   },
+   "errors": []
+  },
+  {
+   "name": "opening_unknown_wall",
+   "model": {
+    "schemaVersion": 6,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [
+     {
+      "id": "l0",
+      "name": "همکف",
+      "elevationMm": 0
+     }
+    ],
+    "elements": [
+     {
+      "id": "w1",
+      "type": "wall",
+      "levelId": "l0",
+      "locked": false,
+      "approval": "unapproved",
+      "start": {
+       "x": 0,
+       "y": 0
+      },
+      "end": {
+       "x": 3000,
+       "y": 0
+      },
+      "thicknessMm": 200,
+      "heightMm": 3000
+     }
+    ],
+    "layers": [
+     {
+      "id": "layer-0",
+      "name": "لایه پایه",
+      "color": "#e6e9ec",
+      "visible": true,
+      "locked": false
+     }
+    ],
+    "drawings": [],
+    "axes": [],
+    "openings": [
+     {
+      "id": "o1",
+      "type": "door",
+      "wallId": "nope",
+      "locked": false,
+      "offsetMm": 500,
+      "widthMm": 900,
+      "heightMm": 2100,
+      "sillMm": 0,
+      "hinge": "start",
+      "swing": "left"
+     }
+    ]
+   },
+   "errors": [
+    "unknown_wall"
+   ]
+  },
+  {
+   "name": "opening_beyond_wall",
+   "model": {
+    "schemaVersion": 6,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [
+     {
+      "id": "l0",
+      "name": "همکف",
+      "elevationMm": 0
+     }
+    ],
+    "elements": [
+     {
+      "id": "w1",
+      "type": "wall",
+      "levelId": "l0",
+      "locked": false,
+      "approval": "unapproved",
+      "start": {
+       "x": 0,
+       "y": 0
+      },
+      "end": {
+       "x": 3000,
+       "y": 0
+      },
+      "thicknessMm": 200,
+      "heightMm": 3000
+     }
+    ],
+    "layers": [
+     {
+      "id": "layer-0",
+      "name": "لایه پایه",
+      "color": "#e6e9ec",
+      "visible": true,
+      "locked": false
+     }
+    ],
+    "drawings": [],
+    "axes": [],
+    "openings": [
+     {
+      "id": "o1",
+      "type": "door",
+      "wallId": "w1",
+      "locked": false,
+      "offsetMm": 2500,
+      "widthMm": 900,
+      "heightMm": 2100,
+      "sillMm": 0,
+      "hinge": "start",
+      "swing": "left"
+     }
+    ]
+   },
+   "errors": [
+    "invalid_opening"
+   ]
+  },
+  {
+   "name": "opening_taller_than_wall",
+   "model": {
+    "schemaVersion": 6,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [
+     {
+      "id": "l0",
+      "name": "همکف",
+      "elevationMm": 0
+     }
+    ],
+    "elements": [
+     {
+      "id": "w1",
+      "type": "wall",
+      "levelId": "l0",
+      "locked": false,
+      "approval": "unapproved",
+      "start": {
+       "x": 0,
+       "y": 0
+      },
+      "end": {
+       "x": 3000,
+       "y": 0
+      },
+      "thicknessMm": 200,
+      "heightMm": 3000
+     }
+    ],
+    "layers": [
+     {
+      "id": "layer-0",
+      "name": "لایه پایه",
+      "color": "#e6e9ec",
+      "visible": true,
+      "locked": false
+     }
+    ],
+    "drawings": [],
+    "axes": [],
+    "openings": [
+     {
+      "id": "o1",
+      "type": "window",
+      "wallId": "w1",
+      "locked": false,
+      "offsetMm": 500,
+      "widthMm": 900,
+      "heightMm": 2200,
+      "sillMm": 900,
+      "hinge": "start",
+      "swing": "left"
+     }
+    ]
+   },
+   "errors": [
+    "invalid_opening"
+   ]
+  },
+  {
+   "name": "openings_overlap",
+   "model": {
+    "schemaVersion": 6,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [
+     {
+      "id": "l0",
+      "name": "همکف",
+      "elevationMm": 0
+     }
+    ],
+    "elements": [
+     {
+      "id": "w1",
+      "type": "wall",
+      "levelId": "l0",
+      "locked": false,
+      "approval": "unapproved",
+      "start": {
+       "x": 0,
+       "y": 0
+      },
+      "end": {
+       "x": 3000,
+       "y": 0
+      },
+      "thicknessMm": 200,
+      "heightMm": 3000
+     }
+    ],
+    "layers": [
+     {
+      "id": "layer-0",
+      "name": "لایه پایه",
+      "color": "#e6e9ec",
+      "visible": true,
+      "locked": false
+     }
+    ],
+    "drawings": [],
+    "axes": [],
+    "openings": [
+     {
+      "id": "o1",
+      "type": "door",
+      "wallId": "w1",
+      "locked": false,
+      "offsetMm": 500,
+      "widthMm": 900,
+      "heightMm": 2100,
+      "sillMm": 0,
+      "hinge": "start",
+      "swing": "left"
+     },
+     {
+      "id": "o2",
+      "type": "door",
+      "wallId": "w1",
+      "locked": false,
+      "offsetMm": 1000,
+      "widthMm": 900,
+      "heightMm": 2100,
+      "sillMm": 0,
+      "hinge": "start",
+      "swing": "left"
+     }
+    ]
+   },
+   "errors": [
+    "overlapping_openings"
+   ]
+  },
+  {
+   "name": "openings_touching",
+   "model": {
+    "schemaVersion": 6,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [
+     {
+      "id": "l0",
+      "name": "همکف",
+      "elevationMm": 0
+     }
+    ],
+    "elements": [
+     {
+      "id": "w1",
+      "type": "wall",
+      "levelId": "l0",
+      "locked": false,
+      "approval": "unapproved",
+      "start": {
+       "x": 0,
+       "y": 0
+      },
+      "end": {
+       "x": 3000,
+       "y": 0
+      },
+      "thicknessMm": 200,
+      "heightMm": 3000
+     }
+    ],
+    "layers": [
+     {
+      "id": "layer-0",
+      "name": "لایه پایه",
+      "color": "#e6e9ec",
+      "visible": true,
+      "locked": false
+     }
+    ],
+    "drawings": [],
+    "axes": [],
+    "openings": [
+     {
+      "id": "o1",
+      "type": "door",
+      "wallId": "w1",
+      "locked": false,
+      "offsetMm": 500,
+      "widthMm": 900,
+      "heightMm": 2100,
+      "sillMm": 0,
+      "hinge": "start",
+      "swing": "left"
+     },
+     {
+      "id": "o2",
+      "type": "door",
+      "wallId": "w1",
+      "locked": false,
+      "offsetMm": 1400,
+      "widthMm": 900,
+      "heightMm": 2100,
+      "sillMm": 0,
+      "hinge": "start",
+      "swing": "left"
+     }
+    ]
+   },
+   "errors": []
+  },
+  {
+   "name": "opening_duplicate_id",
+   "model": {
+    "schemaVersion": 6,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [
+     {
+      "id": "l0",
+      "name": "همکف",
+      "elevationMm": 0
+     }
+    ],
+    "elements": [
+     {
+      "id": "w1",
+      "type": "wall",
+      "levelId": "l0",
+      "locked": false,
+      "approval": "unapproved",
+      "start": {
+       "x": 0,
+       "y": 0
+      },
+      "end": {
+       "x": 3000,
+       "y": 0
+      },
+      "thicknessMm": 200,
+      "heightMm": 3000
+     }
+    ],
+    "layers": [
+     {
+      "id": "layer-0",
+      "name": "لایه پایه",
+      "color": "#e6e9ec",
+      "visible": true,
+      "locked": false
+     }
+    ],
+    "drawings": [],
+    "axes": [],
+    "openings": [
+     {
+      "id": "o1",
+      "type": "door",
+      "wallId": "w1",
+      "locked": false,
+      "offsetMm": 500,
+      "widthMm": 900,
+      "heightMm": 2100,
+      "sillMm": 0,
+      "hinge": "start",
+      "swing": "left"
+     },
+     {
+      "id": "o1",
+      "type": "door",
+      "wallId": "w1",
+      "locked": false,
+      "offsetMm": 1800,
+      "widthMm": 900,
+      "heightMm": 2100,
+      "sillMm": 0,
+      "hinge": "start",
+      "swing": "left"
+     }
     ]
    },
    "errors": [
     "duplicate_id"
+   ]
+  },
+  {
+   "name": "opening_exact_fit",
+   "model": {
+    "schemaVersion": 6,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [
+     {
+      "id": "l0",
+      "name": "همکف",
+      "elevationMm": 0
+     }
+    ],
+    "elements": [
+     {
+      "id": "w1",
+      "type": "wall",
+      "levelId": "l0",
+      "locked": false,
+      "approval": "unapproved",
+      "start": {
+       "x": 0,
+       "y": 0
+      },
+      "end": {
+       "x": 3000,
+       "y": 0
+      },
+      "thicknessMm": 200,
+      "heightMm": 3000
+     }
+    ],
+    "layers": [
+     {
+      "id": "layer-0",
+      "name": "لایه پایه",
+      "color": "#e6e9ec",
+      "visible": true,
+      "locked": false
+     }
+    ],
+    "drawings": [],
+    "axes": [],
+    "openings": [
+     {
+      "id": "o1",
+      "type": "door",
+      "wallId": "w1",
+      "locked": false,
+      "offsetMm": 0,
+      "widthMm": 3000,
+      "heightMm": 2100,
+      "sillMm": 0,
+      "hinge": "start",
+      "swing": "left"
+     }
+    ]
+   },
+   "errors": []
+  },
+  {
+   "name": "opening_on_diagonal_wall_fits",
+   "model": {
+    "schemaVersion": 6,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [
+     {
+      "id": "l0",
+      "name": "همکف",
+      "elevationMm": 0
+     }
+    ],
+    "elements": [
+     {
+      "id": "w1",
+      "type": "wall",
+      "levelId": "l0",
+      "locked": false,
+      "approval": "unapproved",
+      "start": {
+       "x": 0,
+       "y": 0
+      },
+      "end": {
+       "x": 3000,
+       "y": 4000
+      },
+      "thicknessMm": 200,
+      "heightMm": 3000
+     }
+    ],
+    "layers": [
+     {
+      "id": "layer-0",
+      "name": "لایه پایه",
+      "color": "#e6e9ec",
+      "visible": true,
+      "locked": false
+     }
+    ],
+    "drawings": [],
+    "axes": [],
+    "openings": [
+     {
+      "id": "o1",
+      "type": "door",
+      "wallId": "w1",
+      "locked": false,
+      "offsetMm": 4000,
+      "widthMm": 1000,
+      "heightMm": 2100,
+      "sillMm": 0,
+      "hinge": "start",
+      "swing": "left"
+     }
+    ]
+   },
+   "errors": []
+  },
+  {
+   "name": "opening_on_diagonal_wall_too_long",
+   "model": {
+    "schemaVersion": 6,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [
+     {
+      "id": "l0",
+      "name": "همکف",
+      "elevationMm": 0
+     }
+    ],
+    "elements": [
+     {
+      "id": "w1",
+      "type": "wall",
+      "levelId": "l0",
+      "locked": false,
+      "approval": "unapproved",
+      "start": {
+       "x": 0,
+       "y": 0
+      },
+      "end": {
+       "x": 3000,
+       "y": 4000
+      },
+      "thicknessMm": 200,
+      "heightMm": 3000
+     }
+    ],
+    "layers": [
+     {
+      "id": "layer-0",
+      "name": "لایه پایه",
+      "color": "#e6e9ec",
+      "visible": true,
+      "locked": false
+     }
+    ],
+    "drawings": [],
+    "axes": [],
+    "openings": [
+     {
+      "id": "o1",
+      "type": "door",
+      "wallId": "w1",
+      "locked": false,
+      "offsetMm": 4001,
+      "widthMm": 1000,
+      "heightMm": 2100,
+      "sillMm": 0,
+      "hinge": "start",
+      "swing": "left"
+     }
+    ]
+   },
+   "errors": [
+    "invalid_opening"
    ]
   }
  ],
@@ -2240,7 +2965,7 @@
     "elements": []
    },
    "to": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -2258,7 +2983,8 @@
      }
     ],
     "drawings": [],
-    "axes": []
+    "axes": [],
+    "openings": []
    }
   },
   {
@@ -2298,7 +3024,7 @@
     ]
    },
    "to": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -2340,7 +3066,8 @@
      }
     ],
     "drawings": [],
-    "axes": []
+    "axes": [],
+    "openings": []
    }
   },
   {
@@ -2440,7 +3167,7 @@
     ]
    },
    "to": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -2532,7 +3259,8 @@
       "radiusMm": 10
      }
     ],
-    "axes": []
+    "axes": [],
+    "openings": []
    }
   },
   {
@@ -2571,7 +3299,7 @@
     ]
    },
    "to": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "units": "mm",
     "site": {
      "boundary": null,
@@ -2602,7 +3330,8 @@
       "locked": false
      }
     ],
-    "axes": []
+    "axes": [],
+    "openings": []
    }
   },
   {
@@ -2628,6 +3357,31 @@
     "drawings": []
    },
    "to": {
+    "schemaVersion": 6,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [],
+    "elements": [],
+    "layers": [
+     {
+      "id": "layer-0",
+      "name": "لایه پایه",
+      "color": "#e6e9ec",
+      "visible": true,
+      "locked": false
+     }
+    ],
+    "drawings": [],
+    "axes": [],
+    "openings": []
+   }
+  },
+  {
+   "name": "empty_v5",
+   "from": {
     "schemaVersion": 5,
     "units": "mm",
     "site": {
@@ -2647,6 +3401,28 @@
     ],
     "drawings": [],
     "axes": []
+   },
+   "to": {
+    "schemaVersion": 6,
+    "units": "mm",
+    "site": {
+     "boundary": null,
+     "northAngleDeg": null
+    },
+    "levels": [],
+    "elements": [],
+    "layers": [
+     {
+      "id": "layer-0",
+      "name": "لایه پایه",
+      "color": "#e6e9ec",
+      "visible": true,
+      "locked": false
+     }
+    ],
+    "drawings": [],
+    "axes": [],
+    "openings": []
    }
   }
  ]

@@ -1,6 +1,6 @@
 import { GeometryError, MAX_COORD_MM, isValidPoint, validatePolygon, type Point } from "./geometry.js";
 
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 export const MAX_AXES = 500;
 export const MAX_AXIS_LABEL = 20;
 export const MAX_TEXT_LENGTH = 500;
@@ -10,6 +10,7 @@ export const MAX_POLYLINE_POINTS = 5000;
 export const DEFAULT_LAYER_ID = "layer-0";
 export const MAX_LEVELS = 200;
 export const MAX_ELEMENTS = 20_000;
+export const MAX_OPENINGS = 50_000;
 
 export type ApprovalStatus = "unapproved" | "approved";
 
@@ -25,6 +26,25 @@ export interface Wall {
   end: Point;
   thicknessMm: number;
   heightMm: number;
+}
+
+/**
+ * Version 6. A door or window in a wall: `offsetMm` is where it starts along the wall (from the wall's start
+ * point), `widthMm` how far it extends, `sillMm` its height above the floor. For a door, `hinge` is the end of the
+ * opening the leaf is hinged at and `swing` the side of the wall (looking from start to end) the leaf opens to.
+ * A window ignores both, but they are always present.
+ */
+export interface Opening {
+  id: string;
+  type: "door" | "window";
+  wallId: string;
+  locked: boolean;
+  offsetMm: number;
+  widthMm: number;
+  heightMm: number;
+  sillMm: number;
+  hinge: "start" | "end";
+  swing: "left" | "right";
 }
 
 export interface Layer { id: string; name: string; color: string; visible: boolean; locked: boolean }
@@ -66,13 +86,14 @@ export interface BuildingModel {
   layers: Layer[];
   drawings: Drawing[];
   axes: Axis[];
+  openings: Opening[];
 }
 
 /** Missing data stays null; it is never guessed. */
 export function emptyModel(): BuildingModel {
   return { schemaVersion: SCHEMA_VERSION, units: "mm",
     site: { boundary: null, northAngleDeg: null }, levels: [], elements: [],
-    layers: [defaultLayer()], drawings: [], axes: [] };
+    layers: [defaultLayer()], drawings: [], axes: [], openings: [] };
 }
 
 export function defaultLayer(): Layer {
@@ -83,13 +104,16 @@ export function defaultLayer(): Layer {
 export function upgradeModel(raw: unknown): BuildingModel {
   const version = (raw as { schemaVersion?: unknown } | null)?.schemaVersion;
   if (version === SCHEMA_VERSION) return raw as BuildingModel;
+  if (version === 5) { // version 6 added the openings
+    return { ...(raw as object), schemaVersion: SCHEMA_VERSION, openings: [] } as unknown as BuildingModel;
+  }
   if (version === 2 || version === 3 || version === 4) {
     // versions 3 and 4 only added drawing types; version 5 added the axes
-    return { ...(raw as object), schemaVersion: SCHEMA_VERSION, axes: [] } as unknown as BuildingModel;
+    return { ...(raw as object), schemaVersion: SCHEMA_VERSION, axes: [], openings: [] } as unknown as BuildingModel;
   }
   if (version === 1) {
     return { ...(raw as object), schemaVersion: SCHEMA_VERSION,
-      layers: [defaultLayer()], drawings: [], axes: [] } as unknown as BuildingModel;
+      layers: [defaultLayer()], drawings: [], axes: [], openings: [] } as unknown as BuildingModel;
   }
   throw new Error("unsupported_schema_version");
 }
@@ -106,7 +130,8 @@ export function checkModel(m: BuildingModel): string[] {
   if (m.layers.length > MAX_LAYERS) errors.push("too_many_layers");
   if (m.drawings.length > MAX_DRAWINGS) errors.push("too_many_drawings");
   if (m.axes.length > MAX_AXES) errors.push("too_many_axes");
-  const ids = [m.levels, m.elements, m.layers, m.drawings, m.axes].flatMap((list) => list.map((i) => i.id));
+  if (m.openings.length > MAX_OPENINGS) errors.push("too_many_openings");
+  const ids = [m.levels, m.elements, m.layers, m.drawings, m.axes, m.openings].flatMap((list) => list.map((i) => i.id));
   if (new Set(ids).size !== ids.length) errors.push("duplicate_id");
   if (m.site.boundary !== null) {
     try { validatePolygon(m.site.boundary); }
@@ -126,7 +151,35 @@ export function checkModel(m: BuildingModel): string[] {
   if (m.axes.some((a) => !isValidAxis(a))) errors.push("invalid_axis");
   const labels = m.axes.map((a) => axisKey(a.label));
   if (new Set(labels).size !== labels.length) errors.push("duplicate_axis_label");
+  const walls = new Map(m.elements.map((w) => [w.id, w]));
+  if (m.openings.some((o) => !walls.has(o.wallId))) errors.push("unknown_wall");
+  if (m.openings.some((o) => openingError(o, walls.get(o.wallId)))) errors.push("invalid_opening");
+  if (overlappingOpenings(m.openings)) errors.push("overlapping_openings");
   return errors;
+}
+
+/** True when the opening cannot be valid: bad numbers, outside its wall's length or taller than the wall. */
+export function openingError(o: Opening, wall: Wall | undefined): boolean {
+  const whole = [o.offsetMm, o.widthMm, o.heightMm, o.sillMm];
+  if (!whole.every((v) => Number.isInteger(v) && v <= MAX_COORD_MM) || o.offsetMm < 0 || o.sillMm < 0
+    || o.widthMm <= 0 || o.heightMm <= 0) return true;
+  if (!wall) return false; // reported as unknown_wall
+  if (o.sillMm + o.heightMm > wall.heightMm) return true;
+  if (![wall.start.x, wall.start.y, wall.end.x, wall.end.y].every(Number.isInteger)) return false; // invalid_coordinate
+  // exact: (offset + width)^2 <= length^2, in whole millimetres
+  const dx = BigInt(wall.end.x - wall.start.x), dy = BigInt(wall.end.y - wall.start.y), reach = BigInt(o.offsetMm + o.widthMm);
+  return reach * reach > dx * dx + dy * dy;
+}
+
+/** Two openings of one wall may touch but not overlap. */
+export function overlappingOpenings(openings: Opening[]): boolean {
+  const byWall = new Map<string, Opening[]>();
+  for (const o of openings) byWall.set(o.wallId, [...(byWall.get(o.wallId) ?? []), o]);
+  for (const list of byWall.values()) {
+    const sorted = [...list].sort((a, b) => a.offsetMm - b.offsetMm);
+    if (sorted.some((o, i) => i > 0 && sorted[i - 1]!.offsetMm + sorted[i - 1]!.widthMm > o.offsetMm)) return true;
+  }
+  return false;
 }
 
 /** Labels are compared without case and surrounding spaces. */
