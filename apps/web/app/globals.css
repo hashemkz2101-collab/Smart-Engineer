@@ -96,6 +96,9 @@ li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0
 .wall-edges { fill: none; stroke: #c9ced3; stroke-width: 1.2; pointer-events: none; }
 .opening { fill: none; stroke: #e0b341; stroke-width: 1.2; pointer-events: none; }
 .opening.window { stroke: #6fc3ff; }
+.opening.selected { stroke: #4cc2ff; stroke-width: 2.5; }
+.openings li { cursor: pointer; }
+.openings li.selected { outline: 1px solid #4cc2ff; }
 .wall.approved { fill: rgba(95, 191, 131, 0.35); }
 .wall.selected { stroke: #4cc2ff; stroke-width: 2.5; fill: rgba(76, 194, 255, 0.25); }
 .walls li.selected { outline: 1px solid #4cc2ff; }

@@ -1,4 +1,4 @@
-import type { Opening, Point, Wall } from "@smart-engineer/building-model";
+import type { BuildingModel, Opening, Point, Wall } from "@smart-engineer/building-model";
 import { distance } from "./primitives.js";
 
 export interface OpeningSize { widthMm: number; heightMm: number; sillMm: number }
@@ -27,6 +27,26 @@ export function openingOnWall(wall: Wall, p: Point, type: "door" | "window", siz
   const side = (p.x - wall.start.x) * -d.y + (p.y - wall.start.y) * d.x;
   const offsetMm = Math.round(Math.max(0, Math.min(length - size.widthMm, along - size.widthMm / 2)));
   return { id, type, wallId: wall.id, locked: false, offsetMm, ...size, hinge: "start", swing: side >= 0 ? "left" : "right" };
+}
+
+/**
+ * The door or window under the point: inside the gap it leaves in the wall, or within the tolerance of it.
+ * One the point is in beats one that is only close; among equals the later opening wins.
+ */
+export function pickOpening(m: BuildingModel, p: Point, toleranceMm: number): Opening | null {
+  let inside: Opening | null = null, near: Opening | null = null;
+  for (const o of m.openings) {
+    const wall = m.elements.find((w) => w.id === o.wallId);
+    if (!wall || (wall.start.x === wall.end.x && wall.start.y === wall.end.y)) continue;
+    const d = unit(wall), n = leftOf(d);
+    const along = (p.x - wall.start.x) * d.x + (p.y - wall.start.y) * d.y;
+    const side = Math.abs((p.x - wall.start.x) * n.x + (p.y - wall.start.y) * n.y);
+    const within = (tol: number) => along >= o.offsetMm - tol && along <= o.offsetMm + o.widthMm + tol
+      && side <= wall.thicknessMm / 2 + tol;
+    if (within(0)) inside = o;
+    else if (within(toleranceMm)) near = o;
+  }
+  return inside ?? near;
 }
 
 export interface OpeningSymbol {
