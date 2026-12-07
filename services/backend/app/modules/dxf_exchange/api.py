@@ -25,6 +25,7 @@ class DxfReport(BaseModel):
     units: str
     units_source: str
     imported: int
+    axes_added: int
     skipped: dict[str, int]
     notes: dict[str, int]
     layers_added: list[str]
@@ -71,13 +72,14 @@ async def dxf_body(request: Request, user: User = Depends(current_user)) -> byte
              openapi_extra={"requestBody": {"required": True, "content": {
                  "application/dxf": {"schema": {"type": "string", "format": "binary"}}}}})
 def preview_dxf(project_id: uuid.UUID, units: str | None = Query(None, max_length=10),
+                level: str | None = Query(None, max_length=100),
                 user: User = Depends(current_user), data: bytes = Depends(dxf_body),
                 db: Session = Depends(get_db)):
     number, model = _current(db, project_id, user)
     try:
         unit, source = resolve_units(declared_insunits(data), units)
         layers, primitives = read_dxf(data, unit)
-        merged, report = import_primitives(model, layers, primitives, unit)
+        merged, report = import_primitives(model, layers, primitives, unit, level_id=level)
     except DxfError as error:
         raise HTTPException(422, {"code": error.code}) from None
     return {"base_version": number, "model": merged,

@@ -589,7 +589,7 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
         <aside className="right"><Properties model={model} selection={selection} run={run} reject={setStatus} /></aside>
       </div>
       {importing && (
-        <DxfDialog projectId={project.id} version={version} onClose={() => setImporting(false)}
+        <DxfDialog projectId={project.id} version={version} levels={real.levels} onClose={() => setImporting(false)}
           onApply={(next) => { setHistory((h) => replaceModel(h, next)); setStatus("اجزای فایل DXF افزوده شد؛ ذخیره کنید."); }} />
       )}
       {printing && <PrintDialog model={model} title={project.name} onClose={() => setPrinting(false)} />}

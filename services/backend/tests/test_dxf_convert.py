@@ -379,3 +379,89 @@ def test_openings_are_exported_on_their_own_layer_as_lines_and_arcs():
     data["layers"][0]["name"] = "se-openings"
     names = [x["name"] for x in convert.model_to_primitives(BuildingModel.model_validate(data))[0]]
     assert names == ["se-openings_2"]
+
+
+def _dimension(first, second, through, rotated=False, angle=0.0, **extra):
+    return {"type": "dimension", "points": [first + (0.0,), second + (0.0,)], "through": through + (0.0,),
+            "rotated": rotated, "angle": angle, **extra}
+
+
+def test_aligned_dimension_is_imported_with_its_offset():
+    # the dimension line passes 300 to the left of start -> end (the left of a rightward line is up)
+    drawings, _ = convert_one(_dimension((0.0, 0.0), (4000.0, 0.0), (1000.0, 300.0)))
+    assert drawings == [{"type": "dimension", "start": p(0, 0), "end": p(4000, 0), "offsetMm": 300}]
+    below, _ = convert_one(_dimension((0.0, 0.0), (4000.0, 0.0), (2000.0, -450.0)))
+    assert below[0]["offsetMm"] == -450
+    # the offset is the distance across the line, whatever the direction and the unit
+    diagonal, _ = convert_one(_dimension((0.0, 0.0), (3.0, 4.0), (-0.8, 0.6)), unit="m")
+    assert diagonal == [{"type": "dimension", "start": p(0, 0), "end": p(3000, 4000), "offsetMm": 1000}]
+
+
+def test_linear_dimension_is_read_only_when_parallel_to_its_points():
+    parallel, _ = convert_one(_dimension((0.0, 0.0), (4000.0, 0.0), (0.0, 200.0), rotated=True, angle=0.0))
+    assert parallel[0]["offsetMm"] == 200
+    along_back, _ = convert_one(_dimension((0.0, 0.0), (4000.0, 0.0), (0.0, 200.0), rotated=True, angle=180.0))
+    assert along_back[0]["offsetMm"] == 200
+    with pytest.raises(DxfError) as error:  # nothing else imported, so the whole file has nothing to read
+        convert_one(_dimension((0.0, 0.0), (4000.0, 3000.0), (0.0, 200.0), rotated=True, angle=0.0))
+    assert error.value.code == "nothing_to_import"
+    # the same one next to a line: the line is imported and the dimension is reported
+    _, report = convert.import_primitives(
+        BuildingModel.model_validate(empty_model()), [],
+        [{"layer": "A", "type": "line", "points": [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0)]},
+         {"layer": "A", **_dimension((0.0, 0.0), (4000.0, 3000.0), (0.0, 200.0), rotated=True, angle=0.0)}], "mm")
+    assert report["skipped"] == {"DIMENSION:dimension_not_aligned": 1}
+
+
+def _axis_items(label="A", start=(0.0, 0.0), end=(10000.0, 0.0), layer="SE-AXES", at=None):
+    ux = (end[0] - start[0]) / math.dist(start, end)
+    uy = (end[1] - start[1]) / math.dist(start, end)
+    where = at or (start[0] - ux * 400, start[1] - uy * 400)
+    return [{"layer": layer, "type": "line", "points": [start + (0.0,), end + (0.0,)]},
+            {"layer": layer, "type": "text", "position": where + (0.0,), "text": label, "height": 250.0,
+             "rotation": 0.0, "approximate": True}]
+
+
+def test_axes_written_by_this_program_come_back_as_axes():
+    _, exported = convert.model_to_primitives(BuildingModel.model_validate({
+        **empty_model(), "axes": [{"id": "a", "label": "A", "start": p(0, 0), "end": p(10000, 0)},
+                                  {"id": "b", "label": "1", "start": p(0, -500), "end": p(0, 9500)}]}))
+    # what the DXF reader hands over: lines with 3D points, texts with the position of their alignment point
+    items = [{**x, "points": [q + (0.0,) for q in x["points"]]} if x["type"] == "line" else {**x, "approximate": True}
+             for x in exported if x["layer"] == "SE-AXES"]
+    model, report = convert.import_primitives(BuildingModel.model_validate(empty_model()), [], items, "mm")
+    assert [(a.label, a.start.model_dump(), a.end.model_dump()) for a in model.axes] == [
+        ("A", p(0, 0), p(10000, 0)), ("1", p(0, -500), p(0, 9500))]
+    assert model.drawings == [] and report["axes_added"] == 2 and report["imported"] == 0
+    assert report["bounds_mm"] == [0, -500, 10000, 9500]
+    assert check_model(model) == []
+
+
+def test_axis_without_its_label_or_with_a_taken_one_is_imported_as_plain_geometry():
+    base = BuildingModel.model_validate({**empty_model(), "axes": [
+        {"id": "x", "label": "A", "start": p(0, 0), "end": p(5, 0)}]})
+    far = _axis_items("B", at=(500.0, 500.0))  # the text is not where the export puts a label
+    taken = _axis_items(" a ", start=(0.0, 100.0), end=(10000.0, 100.0))  # compared without case and spaces
+    long = _axis_items("X" * 21, start=(0.0, 200.0), end=(10000.0, 200.0))
+    on_other_layer = _axis_items("C", start=(0.0, 300.0), end=(10000.0, 300.0), layer="grid")
+    model, report = convert.import_primitives(base, [], far + taken + long + on_other_layer, "mm")
+    assert len(model.axes) == 1 and report["axes_added"] == 0
+    assert sorted(d.type for d in model.drawings) == ["line"] * 4 + ["text"] * 4
+    assert check_model(model) == []
+
+
+def test_import_into_a_level_puts_the_drawings_on_it():
+    data = empty_model()
+    data["levels"] = [{"id": "g", "name": "G", "elevationMm": 0, "hidden": False, "locked": False},
+                      {"id": "h", "name": "H", "elevationMm": 3000, "hidden": True, "locked": False},
+                      {"id": "k", "name": "K", "elevationMm": 6000, "hidden": False, "locked": True}]
+    base = BuildingModel.model_validate(data)
+    line = [{"layer": "A", "type": "line", "points": [(0.0, 0.0, 0.0), (1000.0, 0.0, 0.0)]}]
+    model, _ = convert.import_primitives(base, [], line, "mm", level_id="g")
+    assert [d.levelId for d in model.drawings] == ["g"] and check_model(model) == []
+    model, _ = convert.import_primitives(base, [], line, "mm")
+    assert [d.levelId for d in model.drawings] == [None]
+    for level, code in (("nope", "unknown_level"), ("h", "level_hidden"), ("k", "level_locked")):
+        with pytest.raises(DxfError) as error:
+            convert.import_primitives(base, [], line, "mm", level_id=level)
+        assert error.value.code == code

@@ -11,7 +11,8 @@ from collections import Counter
 from app.modules.building_model.geometry import MAX_COORD_MM
 from app.modules.dxf_exchange.walls import opening_symbol, wall_polylines
 from app.modules.building_model.schema import (
-    MAX_DRAWINGS, MAX_LAYERS, MAX_POLYLINE_POINTS, MAX_TEXT_LENGTH, BuildingModel, check_model,
+    MAX_AXES, MAX_AXIS_LABEL, MAX_DRAWINGS, MAX_LAYERS, MAX_POLYLINE_POINTS, MAX_TEXT_LENGTH,
+    BuildingModel, check_model,
 )
 
 UNIT_MM = {"mm": 1.0, "cm": 10.0, "dm": 100.0, "m": 1000.0, "in": 25.4, "ft": 304.8}
@@ -23,6 +24,7 @@ OPENING_LAYER = "SE-OPENINGS"
 AXES_LAYER = "SE-AXES"
 AXIS_LABEL_MM = 250
 AXIS_LABEL_GAP_MM = 400  # the label sits this far beyond the start of the axis
+AXIS_MATCH_MM = 1.0  # how far from that place a text may be and still be the label of the axis
 BAD_NAME = re.compile(r'[<>/\\":;?*|=,`\x00-\x1f]')
 MAX_DXF_NAME = 255
 SPLINE_TOLERANCE = 0.01  # mm, for recognising curves written by this application
@@ -315,6 +317,64 @@ class _Importer:
                          "heightMm": max(1, math.floor(height + 0.5)),
                          "rotationDeg": round(rotation % 360, 6) % 360})
 
+    def dimension(self, layer: str, item: dict, mirrored: bool):
+        """A linear or aligned dimension. The model measures the distance between its two points, so a
+        linear dimension is read only when it is parallel to them; the offset is how far the dimension
+        line is to the left of start -> end."""
+        if mirrored:
+            raise DxfError("mirrored_dimension")
+        first, second = item["points"]
+        start, end = self.point(first), self.point(second)
+        if start == end:
+            raise DxfError("degenerate")
+        dx, dy = (second[0] - first[0]) * self.factor, (second[1] - first[1]) * self.factor
+        length = math.hypot(dx, dy)
+        if item.get("rotated"):
+            turn = (math.degrees(math.atan2(dy, dx)) - item["angle"]) % 180
+            if min(turn, 180 - turn) > 0.01:
+                raise DxfError("dimension_not_aligned")
+        through = item["through"]
+        offset = ((through[0] - first[0]) * self.factor * -dy + (through[1] - first[1]) * self.factor * dx) / length
+        if not (math.isfinite(offset) and abs(offset) <= MAX_COORD_MM):
+            raise DxfError("coordinate_out_of_range")
+        self.add(layer, {"type": "dimension", "start": start, "end": end, "offsetMm": math.floor(offset + 0.5)})
+
+    def restore_axes(self, primitives: list, taken: set, room: int, new_id) -> tuple[list, list]:
+        """Axes this program wrote: on the axes layer a line with its label (a text centred at the
+        place the export puts it). Nothing else is taken for an axis: DXF has no such thing. What does
+        not fit stays among the primitives and is imported as an ordinary line or text."""
+        name = AXES_LAYER.lower()
+        lines = [i for i, p in enumerate(primitives) if p["layer"].lower() == name and p["type"] == "line"]
+        texts = [i for i, p in enumerate(primitives) if p["layer"].lower() == name and p["type"] == "text"]
+        used, axes = set(), []
+        for i in lines:
+            if len(axes) >= room:
+                break
+            a, b = primitives[i]["points"]
+            length = math.hypot((b[0] - a[0]) * self.factor, (b[1] - a[1]) * self.factor)
+            if length == 0:
+                continue
+            ux, uy = (b[0] - a[0]) * self.factor / length, (b[1] - a[1]) * self.factor / length
+            wanted = (a[0] * self.factor - ux * AXIS_LABEL_GAP_MM, a[1] * self.factor - uy * AXIS_LABEL_GAP_MM)
+            near = [(math.dist((primitives[t]["position"][0] * self.factor, primitives[t]["position"][1] * self.factor),
+                               wanted), t) for t in texts if t not in used]
+            near = [n for n in near if n[0] <= AXIS_MATCH_MM]
+            if not near:
+                continue
+            _, t = min(near)
+            label = primitives[t]["text"].replace("\x00", "").strip()
+            key = label.lower()
+            try:
+                start, end = self.point(a), self.point(b)
+            except DxfError:
+                continue
+            if not label or len(label) > MAX_AXIS_LABEL or key in taken or start == end:
+                continue
+            taken.add(key)
+            used.update((i, t))
+            axes.append({"id": new_id(), "label": label, "start": start, "end": end})
+        return [p for i, p in enumerate(primitives) if i not in used], axes
+
     def convert(self, item: dict):
         kind, layer = item["type"], item["layer"]
         normal = item.get("extrusion", (0.0, 0.0, 1.0))
@@ -353,6 +413,8 @@ class _Importer:
                     raise DxfError("unreadable_spline")
                 self.notes["curves_approximated"] += 1
                 self.path(layer, [self.point(p) for p in item["flattened"]], False)
+        elif kind == "dimension":
+            self.dimension(layer, item, mirrored=normal[2] < 0)
         elif kind == "text":
             self.text(layer, item, mirrored=normal[2] < 0)
         elif kind == "path":
@@ -373,9 +435,21 @@ def resolve_units(insunits: int | None, override: str | None) -> tuple[str, str]
 
 
 def import_primitives(model: BuildingModel, layers: list, primitives: list, unit: str,
-                      new_id=lambda: f"dxf-{uuid.uuid4().hex}") -> tuple[BuildingModel, dict]:
-    """A new model with the imported drawings added; the given model is not changed."""
+                      new_id=lambda: f"dxf-{uuid.uuid4().hex}", level_id: str | None = None
+                      ) -> tuple[BuildingModel, dict]:
+    """A new model with the imported drawings (and the axes this program wrote) added; the given model is
+    not changed. With a level, the drawings are put on it; it must exist, be shown and not be locked."""
+    if level_id is not None:
+        level = next((x for x in model.levels if x.id == level_id), None)
+        if level is None:
+            raise DxfError("unknown_level")
+        if level.hidden:
+            raise DxfError("level_hidden")
+        if level.locked:
+            raise DxfError("level_locked")
     importer = _Importer(UNIT_MM[unit])
+    primitives, axes = importer.restore_axes(
+        primitives, {a.label.strip().lower() for a in model.axes}, MAX_AXES - len(model.axes), new_id)
     for item in primitives:
         if item["type"] == "unsupported":
             importer.skipped[item["name"]] += 1
@@ -389,7 +463,7 @@ def import_primitives(model: BuildingModel, layers: list, primitives: list, unit
             del importer.drawings[before:]
             importer.notes = notes
             importer.skipped[f"{item['type'].upper()}:{error.code}"] += 1
-    if not importer.drawings:
+    if not importer.drawings and not axes:
         raise DxfError("nothing_to_import")
 
     data = model.model_dump(mode="json")
@@ -417,8 +491,9 @@ def import_primitives(model: BuildingModel, layers: list, primitives: list, unit
                 data["layers"].append(layer)
                 added.append(name)
                 targets[key] = layer["id"]
-        data["drawings"].append({"id": new_id(), "layerId": targets[key], "levelId": None,
+        data["drawings"].append({"id": new_id(), "layerId": targets[key], "levelId": level_id,
                                  "locked": False, **drawing})
+    data["axes"] += axes
     if len(data["layers"]) > MAX_LAYERS:
         raise DxfError("too_many_layers")
     if len(data["drawings"]) > MAX_DRAWINGS:
@@ -428,6 +503,9 @@ def import_primitives(model: BuildingModel, layers: list, primitives: list, unit
         raise DxfError("invalid_result")
 
     xs, ys = [], []
+    for a in axes:
+        xs += [a["start"]["x"], a["end"]["x"]]
+        ys += [a["start"]["y"], a["end"]["y"]]
     for _, d in importer.drawings:
         if d["type"] == "text":
             xs.append(d["position"]["x"])
@@ -440,7 +518,7 @@ def import_primitives(model: BuildingModel, layers: list, primitives: list, unit
             for p in d.get("points") or [d["start"], d["end"]]:
                 xs.append(p["x"])
                 ys.append(p["y"])
-    report = {"imported": len(importer.drawings), "skipped": dict(importer.skipped),
+    report = {"imported": len(importer.drawings), "axes_added": len(axes), "skipped": dict(importer.skipped),
               "notes": dict(importer.notes), "layers_added": added,
               "bounds_mm": [min(xs), min(ys), max(xs), max(ys)]}
     return merged, report
