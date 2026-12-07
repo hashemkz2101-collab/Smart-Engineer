@@ -99,15 +99,17 @@ function distanceToRing(p: Point, ring: Point[]): number {
   return best;
 }
 
-/** The wall under the point: inside its outline or within the tolerance of it; the later wall wins. */
+/** The wall under the point: inside its outline or within the tolerance of it; inside wins, then the later wall. */
 export function pickWall(m: BuildingModel, p: Point, toleranceMm: number): Wall | null {
   const outlines = wallOutlines(m.elements);
-  let found: Wall | null = null;
+  let inside: Wall | null = null, near: Wall | null = null;
   for (const w of m.elements) {
     const ring = outlines.get(w.id)!;
-    if (insidePolygon(p, ring) || distanceToRing(p, ring) <= toleranceMm) found = w;
+    const d = distanceToRing(p, ring);
+    if (d === 0 || insidePolygon(p, ring)) inside = w; // on the outline counts as in it
+    else if (d <= toleranceMm) near = w;
   }
-  return found;
+  return inside ?? near; // a wall the point is in beats one that is only close
 }
 
 const EDGE_EPS = 1e-9;

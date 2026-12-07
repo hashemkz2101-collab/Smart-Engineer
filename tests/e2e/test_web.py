@@ -367,7 +367,7 @@ def openings(page) -> None:
     button(page, "در").click()
     page.mouse.click(*at(20, 20))
     expect(page.get_by_role("status")).to_have_text("روی یک دیوار کلیک کنید.")
-    # the first wall runs from (30,30) to (34,30): a door in the middle, a window further on
+    # the first wall runs from (30,30) to (34,30): a door in the middle, a window before it
     page.mouse.click(*at(32, 30.05))
     expect(symbols).to_have_count(1)
     expect(rows).to_have_count(1)
@@ -376,7 +376,7 @@ def openings(page) -> None:
     expect(page.get_by_text("هم‌پوشانی")).to_be_visible()
     expect(symbols).to_have_count(1)
     button(page, "پنجره").click()
-    page.mouse.click(*at(33.3, 29.95))
+    page.mouse.click(*at(30.9, 29.95))
     expect(symbols).to_have_count(2)
     expect(page.get_by_label("ارتفاع کف پنجره (متر)")).to_have_value("0.900")
     expect(page.get_by_test_id("wall-edges")).to_have_count(1)

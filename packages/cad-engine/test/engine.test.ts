@@ -673,3 +673,9 @@ test("sheet: doors and windows are drawn and the wall is cut at them", () => {
   const win = applyCommand(plain, { type: "addOpening", opening: opening("o2", { type: "window", offsetMm: 1000, widthMm: 1200, sillMm: 900, heightMm: 1200 }) });
   assert.equal(paths(win).length, paths(plain).length + 1); // the three window lines are one path
 });
+
+test("pickWall: a wall the point is in wins over a later wall that is only close", () => {
+  const m = applyCommand(applyCommand(wallModel(), { type: "addWall", wall: wall("a") }), { type: "addWall", wall: wall("b", { start: P(4500, -2000), end: P(4500, 2000) }) });
+  assert.equal(pickWall(m, P(3900, 0), 1000)?.id, "a");
+  assert.equal(pickWall(m, P(4300, 1500), 1000)?.id, "b");
+});
