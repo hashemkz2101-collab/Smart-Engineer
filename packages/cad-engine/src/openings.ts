@@ -49,6 +49,31 @@ export function pickOpening(m: BuildingModel, p: Point, toleranceMm: number): Op
   return inside ?? near;
 }
 
+/** The middle of the opening, on the centre line of its wall. */
+export function openingCentre(wall: Wall, o: Opening): Point {
+  return at(wall, unit(wall), o.offsetMm + o.widthMm / 2);
+}
+
+/**
+ * The offset an opening gets when it is dragged so that its middle is at the point: its middle follows the
+ * point along the wall, and it stops at the ends of the wall and at its neighbours on the same wall
+ * (it does not jump over them). If there is no room to move it stays where it is.
+ */
+export function movedOffset(m: BuildingModel, o: Opening, p: Point): number {
+  const wall = m.elements.find((w) => w.id === o.wallId);
+  if (!wall || (wall.start.x === wall.end.x && wall.start.y === wall.end.y)) return o.offsetMm;
+  const d = unit(wall);
+  const along = (p.x - wall.start.x) * d.x + (p.y - wall.start.y) * d.y;
+  let low = 0, high = distance(wall.start, wall.end) - o.widthMm;
+  for (const other of m.openings) {
+    if (other.id === o.id || other.wallId !== o.wallId) continue;
+    if (other.offsetMm < o.offsetMm) low = Math.max(low, other.offsetMm + other.widthMm);
+    else high = Math.min(high, other.offsetMm - o.widthMm);
+  }
+  if (high < low) return o.offsetMm;
+  return Math.max(low, Math.min(high, Math.round(along - o.widthMm / 2)));
+}
+
 export interface OpeningSymbol {
   segments: [Point, Point][];
   /** counter-clockwise arcs: centre, radius, start angle and sweep in degrees */

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkModel, emptyModel, type BuildingModel, type Drawing, type Point } from "@smart-engineer/building-model";
 import {
-  wallOutline, wallOutlines, wallEdges, pickWall, openingOnWall, openingSymbol, pickOpening, wallPieces, DEFAULT_OPENING,
+  wallOutline, wallOutlines, wallEdges, pickWall, openingOnWall, openingSymbol, pickOpening, movedOffset, openingCentre, wallPieces, DEFAULT_OPENING,
   buildSheet, niceBarMetres, paperSize, type SheetOptions,
   CadError, HISTORY_LIMIT, gripsOf, selectInBox, applyInput, fieldsFor, liveValues, dimensionLine, replaceModel, transformDrawing, trim, applyCommand, boundsOf, createHistory, execute, finish, fit, gridStep,
   normaliseNumberText, ortho, parseCoordinate, parseLength, pick, redo, snap, toScreen, toWorld,
@@ -704,4 +704,22 @@ test("level view: hiding and locking a level is a command that can be undone", (
   assert.deepEqual([h.present.levels[0]!.hidden, h.present.levels[0]!.locked], [true, false]);
   h = undo(h);
   assert.deepEqual([h.present.levels[0]!.hidden, h.present.levels[0]!.locked], [false, false]);
+});
+
+test("dragging an opening: its middle follows the point, and it stops at the wall ends and at its neighbours", () => {
+  const m = applyCommand(applyCommand(withWall(), { type: "addOpening", opening: opening("o1", { offsetMm: 500, widthMm: 900 }) }),
+    { type: "addOpening", opening: opening("o2", { type: "window", offsetMm: 2500, widthMm: 1000, sillMm: 900, heightMm: 1200 }) });
+  const o1 = m.openings[0]!;
+  assert.deepEqual(openingCentre(m.elements[0]!, o1), P(950, 0));
+  assert.equal(movedOffset(m, o1, P(1750, 300)), 1300);          // the middle goes to 1750; the side is ignored
+  assert.equal(movedOffset(m, o1, P(-900, 0)), 0);                // the start of the wall
+  assert.equal(movedOffset(m, o1, P(3900, 0)), 1600);             // it stops 900 before the window (2500 - 900)
+  assert.equal(movedOffset(m, m.openings[1]!, P(0, 0)), 1400);    // the window stops at the end of the door
+  assert.equal(movedOffset(m, m.openings[1]!, P(5000, 0)), 3000); // the end of the wall (4000 - 1000)
+  assert.deepEqual(checkModel(applyCommand(m, { type: "updateOpening", id: "o1", changes: { offsetMm: movedOffset(m, o1, P(3900, 0)) } })), []);
+  // no room between the neighbours: it does not move
+  const tight = applyCommand(applyCommand(withWall(), { type: "addOpening", opening: opening("a", { offsetMm: 0, widthMm: 1000 }) }),
+    { type: "addOpening", opening: opening("b", { offsetMm: 1000, widthMm: 1000 }) });
+  const c = applyCommand(tight, { type: "addOpening", opening: opening("c", { offsetMm: 2000, widthMm: 1000 }) });
+  assert.equal(movedOffset(c, c.openings[1]!, P(2500, 0)), 1000);
 });

@@ -6,7 +6,7 @@ import { ApiError, type DraftOut, type ProjectDetail } from "@smart-engineer/api
 import {
   CadError, MULTI_POINT_TOOLS, POINT_TOOLS, SELECTION_TOOLS, applyCommand, applyInput, boundsOf, corner,
   createHistory, execute, extend, fieldsFor, finish, fit, gridStep, isVisible, liveValues, offset,
-  gripsOf, moveGrip, openingOnWall, ortho, parseCoordinate, parseLength, pick, pickOpening, pickWall, redo, replaceModel, selectInBox, snap, toScreen, toolClick, trim, undo, zoomAt,
+  gripsOf, moveGrip, movedOffset, openingCentre, openingOnWall, ortho, parseCoordinate, parseLength, pick, pickOpening, pickWall, redo, replaceModel, selectInBox, snap, toScreen, toolClick, trim, undo, zoomAt,
   type Command, type Field, type History, type OpeningSize, type Snap, type ToolContext, type ToolName, type ToolResult,
   type Transform, type Values, type View,
 } from "@smart-engineer/cad-engine";
@@ -83,6 +83,7 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
   };
   const layer = model.layers.find((l) => l.id === activeLayer) ?? model.layers[0]!;
   const [gripDrag, setGripDrag] = useState<{ id: string; index: number } | null>(null);
+  const [openingDrag, setOpeningDrag] = useState<string | null>(null);
   // Autosave: the unsaved state is kept on the server as a draft (not a version) so that closing
   // the browser or a crash loses nothing. A found draft is offered, never applied silently.
   const [draft, setDraft] = useState<DraftOut | null>(null);
@@ -394,6 +395,20 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
     ? model.drawings.find((d) => d.id === selection[0]) ?? null : null;
   const grips = gripTarget && !gripTarget.locked ? gripsOf(gripTarget) : [];
 
+  // the selected door or window can be dragged along its wall by a handle in its middle
+  const openingWall = selectedOpening ? model.elements.find((w) => w.id === selectedOpening.wallId) ?? null : null;
+  const openingGrip = tool === "select" && selectedOpening && !selectedOpening.locked && openingWall
+    && openingWall.approval !== "approved" ? openingCentre(openingWall, selectedOpening) : null;
+
+  function onOpeningGripEnd(world: Point) {
+    const id = openingDrag;
+    setOpeningDrag(null);
+    const target = id && model.openings.find((o) => o.id === id);
+    if (!target) return;
+    const offsetMm = movedOffset(model, target, snapped(world).point);
+    if (offsetMm !== target.offsetMm) run({ type: "updateOpening", id: target.id, changes: { offsetMm } });
+  }
+
   function onGripEnd(world: Point) {
     const drag = gripDrag;
     setGripDrag(null);
@@ -509,7 +524,7 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
       }
       if (command && e.code === "KeyZ") { e.preventDefault(); setHistory(e.shiftKey ? redo : undo); }
       else if (command && e.code === "KeyY") { e.preventDefault(); setHistory(redo); }
-      else if (e.key === "Escape") { setGripDrag(null); if (points.length || first) reset(); else { setPicked([]); setTool("select"); } }
+      else if (e.key === "Escape") { setGripDrag(null); setOpeningDrag(null); if (points.length || first) reset(); else { setPicked([]); setTool("select"); } }
       else if (e.key === "Enter" && !(e.target as HTMLElement).closest("button")) apply(finish(tool, points, context()));
       else if (e.key === "Delete" && (selection.length || selectedWall || selectedOpening)) remove();
     };
@@ -578,7 +593,11 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
           <Canvas model={model} view={view} size={size} tool={tool} preview={preview()} cursor={cursor}
             selection={new Set([...selection, ...(selectedWall ? [selectedWall.id] : []), ...(selectedOpening ? [selectedOpening.id] : [])])} showGrid={options.grid} onView={setView}
             onMove={onMove} onPick={onPick} onOpen={onOpen} onBox={onBox} grips={grips}
-            gripActive={gripDrag !== null} onGripStart={(index) => gripTarget && setGripDrag({ id: gripTarget.id, index })} onGripEnd={onGripEnd} />
+            gripActive={gripDrag !== null} onGripStart={(index) => gripTarget && setGripDrag({ id: gripTarget.id, index })} onGripEnd={onGripEnd}
+            openingGrip={openingGrip} openingActive={openingDrag !== null}
+            openingPreview={openingDrag && cursor && selectedOpening?.id === openingDrag
+              ? { ...selectedOpening, offsetMm: movedOffset(model, selectedOpening, cursor.point) } : null}
+            onOpeningGripStart={() => selectedOpening && setOpeningDrag(selectedOpening.id)} onOpeningGripEnd={onOpeningGripEnd} />
           {pointer && boxFields.length > 0 && (
             <DynamicBox ref={box} fields={boxFields} at={anchor ?? toScreen(view, pointer)} area={size}
               onChange={changeField} onEnter={enterBox}

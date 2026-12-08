@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type SVGAttributes } from "react";
-import type { BuildingModel, Drawing, Point } from "@smart-engineer/building-model";
+import type { BuildingModel, Drawing, Opening, Point } from "@smart-engineer/building-model";
 import { metres } from "./labels";
 import {
   POINT_TOOLS, curveBeziers, dimensionLine, gridStep, isVisible, pan, polar, sweepDeg, toScreen, toWorld, openingSymbol, wallEdges, wallPieces, wallOutlines, zoomAt,
-  type Snap, type ToolName, type View,
+  type OpeningSymbol, type Snap, type ToolName, type View,
 } from "@smart-engineer/cad-engine";
 
 interface Props {
@@ -28,6 +28,12 @@ interface Props {
   gripActive: boolean;
   onGripStart: (index: number) => void;
   onGripEnd: (world: Point) => void;
+  /** the handle of the selected door or window, the drag of it and how the opening looks meanwhile */
+  openingGrip: Point | null;
+  openingActive: boolean;
+  openingPreview: Opening | null;
+  onOpeningGripStart: () => void;
+  onOpeningGripEnd: (world: Point) => void;
   onOpen: (world: Point) => void;
 }
 
@@ -74,6 +80,7 @@ export function Canvas(props: Props) {
     drag.current = null;
     const at = screenOf(e);
     if (props.gripActive) props.onGripEnd(toWorld(view, at));
+    if (props.openingActive) props.onOpeningGripEnd(toWorld(view, at));
     const start = press.current;
     press.current = null;
     if (!start) return;
@@ -98,6 +105,12 @@ export function Canvas(props: Props) {
   const s = (p: Point) => toScreen(view, p);
   const outlines = useMemo(() => wallOutlines(model.elements), [model.elements]);
   const edges = useMemo(() => wallEdges(model.elements, outlines, model.openings), [model.elements, outlines, model.openings]);
+  const symbolPath = (symbol: OpeningSymbol) =>
+    symbol.segments.map(([a, b]) => { const p = s(a), q = s(b); return `M${p.x},${p.y}L${q.x},${q.y}`; }).join("")
+    + symbol.arcs.map((a) => { // counter-clockwise in the model is sweep-flag 0 on the y-down screen
+      const p = s(polar(a.c, a.r, a.start)), q = s(polar(a.c, a.r, a.start + a.sweep)), r = a.r * view.scale;
+      return `M${p.x},${p.y}A${r},${r} 0 0 0 ${q.x},${q.y}`;
+    }).join("");
   const symbols = useMemo(() => model.openings.flatMap((o) => {
     const wall = model.elements.find((w) => w.id === o.wallId);
     return wall && !(wall.start.x === wall.end.x && wall.start.y === wall.end.y) ? [{ o, symbol: openingSymbol(wall, o) }] : [];
@@ -190,11 +203,7 @@ export function Canvas(props: Props) {
       )}
       {symbols.map(({ o, symbol }) => (
         <path key={o.id} className={`opening ${o.type}${selection.has(o.id) ? " selected" : ""}`} data-testid="opening"
-          d={symbol.segments.map(([a, b]) => { const p = s(a), q = s(b); return `M${p.x},${p.y}L${q.x},${q.y}`; }).join("")
-            + symbol.arcs.map((a) => { // counter-clockwise in the model is sweep-flag 0 on the y-down screen
-              const p = s(polar(a.c, a.r, a.start)), q = s(polar(a.c, a.r, a.start + a.sweep)), r = a.r * view.scale;
-              return `M${p.x},${p.y}A${r},${r} 0 0 0 ${q.x},${q.y}`;
-            }).join("")} />
+          d={symbolPath(symbol)} />
       ))}
       {model.site.boundary && <polygon className="site" points={list(model.site.boundary)} />}
       {model.drawings.filter((d) => isVisible(model, d)).map((d) => shape(d, {
@@ -216,6 +225,21 @@ export function Canvas(props: Props) {
             props.onGripStart(i);
           }} />;
       })}
+      {props.openingPreview && (() => {
+        const wall = model.elements.find((w) => w.id === props.openingPreview!.wallId);
+        return wall && <path className="opening preview" d={symbolPath(openingSymbol(wall, props.openingPreview))} />;
+      })()}
+      {props.openingGrip && (() => {
+        const q = s(props.openingGrip);
+        return <rect data-testid="opening-grip" className="grip" x={q.x - 5} y={q.y - 5} width={10} height={10}
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            e.stopPropagation();
+            e.preventDefault();
+            svg.current!.setPointerCapture(e.pointerId);
+            props.onOpeningGripStart();
+          }} />;
+      })()}
       {box && <rect data-testid="select-box" className={box.b.x < box.a.x ? "selbox crossing" : "selbox"}
         x={Math.min(box.a.x, box.b.x)} y={Math.min(box.a.y, box.b.y)}
         width={Math.abs(box.b.x - box.a.x)} height={Math.abs(box.b.y - box.a.y)} />}
