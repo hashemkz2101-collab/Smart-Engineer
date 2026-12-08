@@ -1,5 +1,6 @@
 import type { BuildingModel, Drawing, Point } from "@smart-engineer/building-model";
 import { boundsOf, isVisible } from "./geometry.js";
+import { openingRect } from "./openings.js";
 import { intersect, primitives, roundPoint, type Primitive } from "./primitives.js";
 
 /** The points of a drawing that can be dragged; the index is what `DrawingEdit.point` refers to. */
@@ -48,4 +49,39 @@ export function selectInBox(m: BuildingModel, from: Point, to: Point): string[] 
     return parts.some((p) => (p.kind === "segment" ? inside(p.a) || inside(p.b) : false)
       || edges.some((e) => intersect(p, e, 0).length > 0));
   }).map((d) => d.id);
+}
+
+/**
+ * The same box for doors and windows: their gap in the wall. Left to right takes the ones whose gap lies
+ * completely inside the box; right to left also the ones the box crosses or lies in.
+ */
+export function selectOpeningsInBox(m: BuildingModel, from: Point, to: Point): string[] {
+  const box = { minX: Math.min(from.x, to.x), maxX: Math.max(from.x, to.x),
+    minY: Math.min(from.y, to.y), maxY: Math.max(from.y, to.y) };
+  if (box.minX === box.maxX || box.minY === box.maxY) return [];
+  const crossing = to.x < from.x;
+  const inBox = (p: Point) => p.x >= box.minX && p.x <= box.maxX && p.y >= box.minY && p.y <= box.maxY;
+  const corners: Point[] = [{ x: box.minX, y: box.minY }, { x: box.maxX, y: box.minY },
+    { x: box.maxX, y: box.maxY }, { x: box.minX, y: box.maxY }];
+  const boxEdges: Primitive[] = corners.map((a, i) => ({ kind: "segment", a, b: corners[(i + 1) % 4]! }));
+  /** a point inside a convex ring given in either direction */
+  const inRing = (p: Point, ring: Point[]) => {
+    let sign = 0;
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i]!, b = ring[(i + 1) % ring.length]!;
+      const cross = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+      if (cross !== 0) { if (sign !== 0 && Math.sign(cross) !== sign) return false; sign = Math.sign(cross); }
+    }
+    return true;
+  };
+  return m.openings.filter((o) => {
+    const wall = m.elements.find((w) => w.id === o.wallId);
+    if (!wall || (wall.start.x === wall.end.x && wall.start.y === wall.end.y)) return false;
+    const ring = openingRect(wall, o);
+    if (ring.every(inBox)) return true;
+    if (!crossing) return false;
+    return ring.some(inBox) || corners.some((p) => inRing(p, ring))
+      || ring.some((a, i) => { const e: Primitive = { kind: "segment", a, b: ring[(i + 1) % 4]! };
+        return boxEdges.some((edge) => intersect(e, edge, 0).length > 0); });
+  }).map((o) => o.id);
 }

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkModel, emptyModel, type BuildingModel, type Drawing, type Point } from "@smart-engineer/building-model";
 import {
-  wallOutline, wallOutlines, wallEdges, pickWall, openingOnWall, openingSymbol, pickOpening, movedOffset, openingCentre, wallPieces, DEFAULT_OPENING,
+  wallOutline, wallOutlines, wallEdges, pickWall, openingOnWall, openingSymbol, pickOpening, movedOffset, openingCentre, selectOpeningsInBox, wallPieces, DEFAULT_OPENING,
   buildSheet, niceBarMetres, paperSize, type SheetOptions,
   CadError, HISTORY_LIMIT, gripsOf, selectInBox, applyInput, fieldsFor, liveValues, dimensionLine, replaceModel, transformDrawing, trim, applyCommand, boundsOf, createHistory, execute, finish, fit, gridStep,
   normaliseNumberText, ortho, parseCoordinate, parseLength, pick, redo, snap, toScreen, toWorld,
@@ -722,4 +722,24 @@ test("dragging an opening: its middle follows the point, and it stops at the wal
     { type: "addOpening", opening: opening("b", { offsetMm: 1000, widthMm: 1000 }) });
   const c = applyCommand(tight, { type: "addOpening", opening: opening("c", { offsetMm: 2000, widthMm: 1000 }) });
   assert.equal(movedOffset(c, c.openings[1]!, P(2500, 0)), 1000);
+});
+
+test("removeOpenings removes all or none; box selection takes doors and windows by their gap", () => {
+  const m = applyCommand(applyCommand(withWall(), { type: "addOpening", opening: opening("o1", { offsetMm: 500 }) }),
+    { type: "addOpening", opening: opening("o2", { type: "window", offsetMm: 2500, widthMm: 1000, sillMm: 900, heightMm: 1200 }) });
+  assert.deepEqual(applyCommand(m, { type: "removeOpenings", ids: ["o1", "o2"] }).openings, []);
+  assert.deepEqual(applyCommand(m, { type: "removeOpenings", ids: ["o2"] }).openings.map((o) => o.id), ["o1"]);
+  assert.throws(() => applyCommand(m, { type: "removeOpenings", ids: ["o1", "nope"] }), (e: unknown) => (e as CadError).code === "unknown_opening");
+  const locked = { ...m, openings: m.openings.map((o) => (o.id === "o2" ? { ...o, locked: true } : o)) };
+  assert.throws(() => applyCommand(locked, { type: "removeOpenings", ids: ["o1", "o2"] }), (e: unknown) => (e as CadError).code === "drawing_locked");
+  assert.equal(locked.openings.length, 2); // nothing was removed
+  // the gap of o1 is x 500..1400, y -100..100; of o2 x 2500..3500
+  assert.deepEqual(selectOpeningsInBox(m, P(400, -300), P(1500, 300)), ["o1"]);              // window: o1 only
+  assert.deepEqual(selectOpeningsInBox(m, P(400, -300), P(4000, 300)), ["o1", "o2"]);        // both inside
+  assert.deepEqual(selectOpeningsInBox(m, P(1000, -300), P(4000, 300)), ["o2"]);               // window: o1 is only partly inside
+  assert.deepEqual(selectOpeningsInBox(m, P(4000, 300), P(1000, -300)), ["o1", "o2"]);       // crossing: both are cut
+  assert.deepEqual(selectOpeningsInBox(m, P(3000, 300), P(2900, -300)), ["o2"]);              // a narrow box across o2 only
+  assert.deepEqual(selectOpeningsInBox(m, P(2000, 50), P(1800, -50)), []);                    // between them: nothing
+  assert.deepEqual(selectOpeningsInBox(m, P(3000, 50), P(3100, -50)), []);                    // a window box inside the gap selects nothing
+  assert.deepEqual(selectOpeningsInBox(m, P(3100, 50), P(3000, -50)), ["o2"]);               // ... but crossing does (the box lies in the gap)
 });
