@@ -562,6 +562,8 @@ def level_view(page) -> None:
     button(page, "واگرد").click()
     expect(page.get_by_text(f"اجزا: {base} —")).to_be_visible()
     # a DXF file can be imported into a level: its drawings are hidden with that level
+    button(page, "ذخیره").click()  # the import works on the saved version, which must have the level
+    expect(page.get_by_test_id("save-state")).to_contain_text("بدون تغییر")
     bare = f"{tempfile.mkdtemp()}/level.dxf"
     open(bare, "w", encoding="utf-8").write("0\nSECTION\n2\nENTITIES\n0\nLINE\n8\n0\n10\n0\n20\n0\n11\n100\n21\n0\n0\nENDSEC\n0\nEOF\n")
     button(page, "ورود DXF").click()
