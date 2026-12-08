@@ -561,6 +561,25 @@ def level_view(page) -> None:
     expect(page.get_by_text(f"اجزا: {base - 1} —")).to_be_visible()
     button(page, "واگرد").click()
     expect(page.get_by_text(f"اجزا: {base} —")).to_be_visible()
+    # a DXF file can be imported into a level: its drawings are hidden with that level
+    button(page, "ذخیره").click()  # the import works on the saved version, which must have the level
+    expect(page.get_by_test_id("save-state")).to_contain_text("بدون تغییر")
+    bare = f"{tempfile.mkdtemp()}/level.dxf"
+    open(bare, "w", encoding="utf-8").write("0\nSECTION\n2\nENTITIES\n0\nLINE\n8\n0\n10\n0\n20\n0\n11\n100\n21\n0\n0\nENDSEC\n0\nEOF\n")
+    button(page, "ورود DXF").click()
+    dialog = page.get_by_role("dialog", name="ورود DXF")
+    dialog.get_by_label("فایل DXF").set_input_files(bare)
+    dialog.get_by_label("واحد فایل").select_option("cm")
+    dialog.get_by_label("طبقهٔ مقصد").select_option(label="اول")
+    dialog.get_by_role("button", name="بررسی فایل").click()
+    dialog.get_by_role("button", name="افزودن به پروژه").click()
+    expect(page.get_by_text(f"اجزا: {base + 1} —")).to_be_visible()
+    shown.uncheck()
+    expect(page.get_by_text(f"اجزا: {base - 1} —")).to_be_visible()
+    button(page, "واگرد").click()
+    expect(page.get_by_text(f"اجزا: {base + 1} —")).to_be_visible()
+    button(page, "واگرد").click()
+    expect(page.get_by_text(f"اجزا: {base} —")).to_be_visible()
     # the view is saved with the project and comes back after a reload
     locked = page.get_by_label("قفل طبقه: اول")
     locked.check()

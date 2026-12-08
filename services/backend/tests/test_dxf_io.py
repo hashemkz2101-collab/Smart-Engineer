@@ -173,3 +173,55 @@ def test_doors_and_windows_are_written_as_lines_and_arcs_that_pass_the_audit():
     assert (arc.dxf.radius, arc.dxf.start_angle, arc.dxf.end_angle) == (900, 0, 90)
     walls = [e for e in doc.modelspace() if e.dxf.layer == "SE-WALLS"]
     assert len(walls) == 3  # three solid pieces: before the door, between door and window, after the window
+
+
+def _import(doc_or_bytes, **options):
+    data = doc_or_bytes
+    if not isinstance(data, bytes):
+        stream = io.StringIO()
+        data.write(stream)
+        data = stream.getvalue().encode("utf-8")
+    layers, primitives = read_dxf(data, "mm")
+    return import_primitives(BuildingModel.model_validate(empty_model()), layers, primitives, "mm", **options)
+
+
+def test_aligned_and_linear_dimensions_of_a_real_file_are_imported():
+    doc = ezdxf.new("R2018")
+    doc.units = ezdxf.units.MM
+    space = doc.modelspace()
+    aligned = space.add_aligned_dim(p1=(0, 0), p2=(4000, 0), distance=300)
+    aligned.render()
+    linear = space.add_linear_dim(base=(0, -250), p1=(0, 0), p2=(4000, 0), angle=0)
+    linear.render()
+    across = space.add_linear_dim(base=(5000, 0), p1=(0, 0), p2=(4000, 3000), angle=90)  # measures the height only
+    across.render()
+    model, report = _import(doc)
+    found = {(d.start.x, d.start.y, d.end.x, d.end.y, d.offsetMm) for d in model.drawings if d.type == "dimension"}
+    # the sign of the first offset is the one the library gives the point the dimension line passes through
+    expected = round(aligned.dimension.dxf.defpoint.y)
+    assert found == {(0, 0, 4000, 0, expected), (0, 0, 4000, 0, -250)}
+    assert report["skipped"].get("DIMENSION:dimension_not_aligned") == 1
+    assert check_model(model) == []
+
+
+def test_axes_exported_by_this_program_come_back_from_a_real_file():
+    original = BuildingModel.model_validate({**empty_model(), "axes": [
+        {"id": "a", "label": "A", "start": {"x": 0, "y": 0}, "end": {"x": 10000, "y": 0}},
+        {"id": "b", "label": "1", "start": {"x": 0, "y": -500}, "end": {"x": 0, "y": 9500}}]})
+    model, report = _import(write_dxf(*model_to_primitives(original)))
+    assert sorted((a.label, a.start.x, a.start.y, a.end.x, a.end.y) for a in model.axes) == [
+        ("1", 0, -500, 0, 9500), ("A", 0, 0, 10000, 0)]
+    assert report["axes_added"] == 2 and not model.drawings
+
+
+def test_import_into_a_level_of_a_real_file():
+    doc = ezdxf.new("R2018")
+    doc.units = ezdxf.units.MM
+    doc.modelspace().add_line((0, 0), (1000, 0))
+    data = empty_model()
+    data["levels"] = [{"id": "g", "name": "G", "elevationMm": 0, "hidden": False, "locked": False}]
+    stream = io.StringIO()
+    doc.write(stream)
+    layers, primitives = read_dxf(stream.getvalue().encode("utf-8"), "mm")
+    model, _ = import_primitives(BuildingModel.model_validate(data), layers, primitives, "mm", level_id="g")
+    assert [d.levelId for d in model.drawings] == ["g"]

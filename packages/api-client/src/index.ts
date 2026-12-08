@@ -98,10 +98,12 @@ export function createClient(options: ClientOptions) {
     /** The saved version as a DXF file. */
     exportDxf: (projectId: string) =>
       raw("GET", `/projects/${id(projectId)}/export.dxf`, (r) => r.blob()),
-    /** A proposed model and a report; nothing is stored until the model is saved as a version. */
-    previewDxf: (projectId: string, file: Blob | ArrayBuffer, units?: string) =>
-      raw<DxfPreview>("POST", `/projects/${id(projectId)}/dxf/preview${units ? `?units=${encodeURIComponent(units)}` : ""}`,
-        (r) => r.json(), file),
+    /** A proposed model and a report; nothing is stored until the model is saved as a version. With a level, the drawings are put on it. */
+    previewDxf: (projectId: string, file: Blob | ArrayBuffer, units?: string, levelId?: string) => {
+      const query = [units ? `units=${encodeURIComponent(units)}` : "", levelId ? `level=${encodeURIComponent(levelId)}` : ""]
+        .filter(Boolean).join("&");
+      return raw<DxfPreview>("POST", `/projects/${id(projectId)}/dxf/preview${query ? `?${query}` : ""}`, (r) => r.json(), file);
+    },
   };
 }
 

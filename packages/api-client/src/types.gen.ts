@@ -79,6 +79,7 @@ export type DxfPreview = {
 };
 
 export type DxfReport = {
+  axes_added: number;
   bounds_mm: Array<number>;
   imported: number;
   layers_added: Array<string>;

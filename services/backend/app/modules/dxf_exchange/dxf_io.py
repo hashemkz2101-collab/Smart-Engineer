@@ -115,6 +115,16 @@ def _primitive(entity, layer: str, distance: float) -> dict:
                     height=float(entity.dxf.get("char_height", 0)), rotation=float(entity.get_rotation()),
                     approximate=entity.dxf.get("attachment_point", 1) != 7)  # 7: bottom-left
         heights = [position[2]]
+    elif kind == "DIMENSION":
+        # only the linear and the aligned kinds are read: the points of the two extension lines and the
+        # point the dimension line passes through (the 10, 13 and 14 points of the file, in the world system)
+        dimtype = int(entity.dxf.get("dimtype", 0)) & 7
+        if dimtype not in (0, 1):
+            return {"type": "unsupported", "layer": layer, "name": "DIMENSION:kind"}
+        start, end, through = (tuple(entity.dxf.get(n)) for n in ("defpoint2", "defpoint3", "defpoint"))
+        item.update(type="dimension", points=[start, end], through=through, rotated=dimtype == 0,
+                    angle=float(entity.dxf.get("angle", 0)))
+        heights = [start[2], end[2], through[2]]
     elif kind == "ELLIPSE":
         item.pop("extrusion", None)
         item.update(type="path", points=_flatten(entity, distance))

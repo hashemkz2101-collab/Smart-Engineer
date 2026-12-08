@@ -472,6 +472,10 @@
       },
       "DxfReport": {
         "properties": {
+          "axes_added": {
+            "title": "Axes Added",
+            "type": "integer"
+          },
           "bounds_mm": {
             "items": {
               "type": "integer"
@@ -517,6 +521,7 @@
           "units",
           "units_source",
           "imported",
+          "axes_added",
           "skipped",
           "notes",
           "layers_added",
@@ -2051,6 +2056,23 @@
                 }
               ],
               "title": "Units"
+            }
+          },
+          {
+            "in": "query",
+            "name": "level",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Level"
             }
           }
         ],

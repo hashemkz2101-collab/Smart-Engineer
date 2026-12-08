@@ -87,6 +87,10 @@ test("DXF calls send the file as it is and report error codes", async () => {
   assert.equal(headers.Authorization, "Bearer tok");
   await sent.client.previewDxf("a", file);
   assert.ok(!sent.calls[1]!.url.includes("?"));
+  await sent.client.previewDxf("a", file, undefined, "l 1");
+  assert.equal(sent.calls[2]!.url, "http://api.test/api/v1/projects/a/dxf/preview?level=l%201");
+  await sent.client.previewDxf("a", file, "m", "l1");
+  assert.equal(sent.calls[3]!.url, "http://api.test/api/v1/projects/a/dxf/preview?units=m&level=l1");
   const download = fake(200, {});
   assert.ok((await download.client.exportDxf("a")) instanceof Blob);
   assert.equal(download.calls[0]!.init.body, undefined);
