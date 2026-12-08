@@ -49,6 +49,12 @@ export function pickOpening(m: BuildingModel, p: Point, toleranceMm: number): Op
   return inside ?? near;
 }
 
+/** The gap of the opening in the wall as a rectangle: its two faces and its two ends. */
+export function openingRect(wall: Wall, o: Opening): Point[] {
+  const d = unit(wall), half = wall.thicknessMm / 2, a0 = o.offsetMm, a1 = o.offsetMm + o.widthMm;
+  return [at(wall, d, a0, -half), at(wall, d, a1, -half), at(wall, d, a1, half), at(wall, d, a0, half)];
+}
+
 /** The middle of the opening, on the centre line of its wall. */
 export function openingCentre(wall: Wall, o: Opening): Point {
   return at(wall, unit(wall), o.offsetMm + o.widthMm / 2);

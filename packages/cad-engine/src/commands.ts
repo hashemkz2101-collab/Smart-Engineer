@@ -57,7 +57,9 @@ export type Command =
   | { type: "removeWall"; id: string }
   | { type: "addOpening"; opening: Opening }
   | { type: "updateOpening"; id: string; changes: Partial<Pick<Opening, "offsetMm" | "widthMm" | "heightMm" | "sillMm" | "hinge" | "swing">> }
-  | { type: "removeOpening"; id: string };
+  | { type: "removeOpening"; id: string }
+  /** several doors and windows at once: all or none (one step of the history) */
+  | { type: "removeOpenings"; ids: string[] };
 
 export class CadError extends Error {
   readonly code: string;
@@ -293,6 +295,11 @@ export function applyCommand(m: BuildingModel, c: Command): BuildingModel {
       const target = openingOf(m, c.id);
       hostWall(m, target.wallId);
       return { ...m, openings: m.openings.filter((o) => o.id !== c.id) };
+    }
+    case "removeOpenings": {
+      const ids = new Set(c.ids);
+      for (const id of ids) hostWall(m, openingOf(m, id).wallId);
+      return { ...m, openings: m.openings.filter((o) => !ids.has(o.id)) };
     }
     case "setDrawingLayer": {
       editable(m, c.ids);

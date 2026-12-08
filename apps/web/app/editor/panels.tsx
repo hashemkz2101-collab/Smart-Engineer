@@ -197,7 +197,7 @@ export function Walls({ model, run, reject, selected, onSelect }: {
 /** Doors and windows: listed with the wall they are in; size, position, hinge and swing are edited here. */
 export function Openings({ model, run, reject, selected, onSelect }: {
   model: BuildingModel; run: (c: Command) => boolean; reject: (message: string) => void;
-  selected: string | null; onSelect: (id: string) => void;
+  selected: ReadonlySet<string>; onSelect: (id: string, additive: boolean) => void;
 }) {
   const number = (id: string, key: "offsetMm" | "widthMm" | "heightMm" | "sillMm", current: number, input: HTMLInputElement) => {
     const mm = toMm(input.value, false);
@@ -213,9 +213,13 @@ export function Openings({ model, run, reject, selected, onSelect }: {
     <>
       <h2>درها و پنجره‌ها</h2>
       {model.openings.length === 0 && <p className="note">بازشویی وجود ندارد. با ابزار «در» یا «پنجره» روی یک دیوار کلیک کنید.</p>}
+      {selected.size > 1 && (
+        <p className="note">{selected.size} بازشو انتخاب شده است.{" "}
+          <button onClick={() => run({ type: "removeOpenings", ids: [...selected] })}>حذف انتخاب‌شده‌ها ({selected.size})</button></p>
+      )}
       <ul className="openings">
         {model.openings.map((o, i) => (
-          <li key={o.id} data-testid="opening-row" className={o.id === selected ? "selected" : undefined} onClick={() => onSelect(o.id)}>
+          <li key={o.id} data-testid="opening-row" className={selected.has(o.id) ? "selected" : undefined} onClick={(e) => onSelect(o.id, e.shiftKey || e.ctrlKey || e.metaKey)}>
             <span>{o.type === "door" ? "در" : "پنجره"} {i + 1} — روی دیوار {wallNumber(o.wallId)}</span>
             {field(o, "offsetMm", "فاصله از ابتدای دیوار")}
             {field(o, "widthMm", "عرض")}

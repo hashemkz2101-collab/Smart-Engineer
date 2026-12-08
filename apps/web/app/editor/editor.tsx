@@ -6,7 +6,7 @@ import { ApiError, type DraftOut, type ProjectDetail } from "@smart-engineer/api
 import {
   CadError, MULTI_POINT_TOOLS, POINT_TOOLS, SELECTION_TOOLS, applyCommand, applyInput, boundsOf, corner,
   createHistory, execute, extend, fieldsFor, finish, fit, gridStep, isVisible, liveValues, offset,
-  gripsOf, moveGrip, movedOffset, openingCentre, openingOnWall, ortho, parseCoordinate, parseLength, pick, pickOpening, pickWall, redo, replaceModel, selectInBox, snap, toScreen, toolClick, trim, undo, zoomAt,
+  gripsOf, moveGrip, movedOffset, openingCentre, openingOnWall, ortho, parseCoordinate, parseLength, pick, pickOpening, pickWall, redo, replaceModel, selectInBox, selectOpeningsInBox, snap, toScreen, toolClick, trim, undo, zoomAt,
   type Command, type Field, type History, type OpeningSize, type Snap, type ToolContext, type ToolName, type ToolResult,
   type Transform, type Values, type View,
 } from "@smart-engineer/cad-engine";
@@ -145,6 +145,13 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
   const selectedWall = picked.length === 1 ? model.elements.find((w) => w.id === picked[0]) ?? null : null;
   /** likewise a door or window: by a click on the canvas or on its row in the list */
   const selectedOpening = picked.length === 1 ? model.openings.find((o) => o.id === picked[0]) ?? null : null;
+  /** doors and windows can be picked several at a time, but only among themselves */
+  const selectedOpenings = picked.filter((id) => model.openings.some((o) => o.id === id));
+  const onlyOpenings = selectedOpenings.length > 0 && selectedOpenings.length === picked.length;
+  const pickOpenings = (ids: string[], additive: boolean) =>
+    setPicked(additive && onlyOpenings ? [...new Set([...selectedOpenings, ...ids])] : ids);
+  const toggleOpening = (id: string, additive: boolean) =>
+    setPicked(additive && onlyOpenings ? (selectedOpenings.includes(id) ? selectedOpenings.filter((i) => i !== id) : [...selectedOpenings, id]) : [id]);
 
   const fitAll = useCallback((width: number, height: number) => {
     setView(fit(boundsOf(model.drawings, [...(model.site.boundary ?? []), ...model.axes.flatMap((a) => [a.start, a.end])]), width, height));
@@ -197,6 +204,13 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
   /** Ids that a command changes or removes; a drawing on a locked level may not be among them. */
   function touchesLockedLevel(command: Command): boolean {
     if (!lockedLevels.size) return false;
+    if (command.type === "removeOpenings") {
+      return command.ids.some((id) => {
+        const wallId = real.openings.find((o) => o.id === id)?.wallId;
+        const levelId = real.elements.find((w) => w.id === wallId)?.levelId;
+        return !!levelId && lockedLevels.has(levelId);
+      });
+    }
     if (command.type === "addOpening" || command.type === "updateOpening" || command.type === "removeOpening") {
       const wallId = command.type === "addOpening" ? command.opening.wallId : real.openings.find((o) => o.id === command.id)?.wallId;
       const levelId = real.elements.find((w) => w.id === wallId)?.levelId;
@@ -336,7 +350,7 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
     const hit = pick(model, world, 8 / view.scale);
     if (!hit) {
       const opening = pickOpening(model, world, 8 / view.scale);
-      if (opening) return setPicked([opening.id]);
+      if (opening) return toggleOpening(opening.id, additive);
       const wall = pickWall(model, world, 8 / view.scale);
       if (wall) return setPicked([wall.id]);
       if (!additive) setPicked([]);
@@ -422,6 +436,10 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
 
   function onBox(from: Point, to: Point, additive: boolean) {
     const ids = selectInBox(model, from, to);
+    if (!ids.length) { // no drawing in the box: the doors and windows in it
+      const openings = selectOpeningsInBox(model, from, to);
+      if (openings.length) return pickOpenings(openings, additive);
+    }
     setPicked(additive ? [...new Set([...selection, ...ids])] : ids);
   }
 
@@ -504,7 +522,7 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
   }
 
   const remove = () => (selection.length ? run({ type: "remove", ids: selection })
-    : selectedOpening ? run({ type: "removeOpening", id: selectedOpening.id })
+    : selectedOpenings.length ? run({ type: "removeOpenings", ids: selectedOpenings })
       : selectedWall ? run({ type: "removeWall", id: selectedWall.id }) : false);
 
   // re-subscribed on every render so the handler always sees current state
@@ -526,7 +544,7 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
       else if (command && e.code === "KeyY") { e.preventDefault(); setHistory(redo); }
       else if (e.key === "Escape") { setGripDrag(null); setOpeningDrag(null); if (points.length || first) reset(); else { setPicked([]); setTool("select"); } }
       else if (e.key === "Enter" && !(e.target as HTMLElement).closest("button")) apply(finish(tool, points, context()));
-      else if (e.key === "Delete" && (selection.length || selectedWall || selectedOpening)) remove();
+      else if (e.key === "Delete" && (selection.length || selectedWall || selectedOpenings.length)) remove();
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
@@ -556,7 +574,7 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
             onClick={() => apply(finish(tool, points, context()))}>اتمام</button>
           <button disabled={!selection.length} onClick={() => mirror("x")}>قرینه افقی</button>
           <button disabled={!selection.length} onClick={() => mirror("y")}>قرینه عمودی</button>
-          <button disabled={!selection.length && !selectedWall && !selectedOpening} onClick={remove}>پاک‌کردن</button>
+          <button disabled={!selection.length && !selectedWall && !selectedOpenings.length} onClick={remove}>پاک‌کردن</button>
           <button disabled={!history.past.length} onClick={() => setHistory(undo)}>واگرد</button>
           <button disabled={!history.future.length} onClick={() => setHistory(redo)}>ازنو</button>
         </span>
@@ -585,13 +603,13 @@ export function Editor({ project, onClose }: { project: ProjectDetail; onClose: 
           <Layers model={model} active={layer.id} hasSelection={selection.length > 0}
             onActive={setActiveLayer} run={run} newId={newId} />
           <Walls model={model} run={run} reject={setStatus} selected={selectedWall?.id ?? null} onSelect={(id) => setPicked([id])} />
-          <Openings model={model} run={run} reject={setStatus} selected={selectedOpening?.id ?? null} onSelect={(id) => setPicked([id])} />
+          <Openings model={model} run={run} reject={setStatus} selected={new Set(selectedOpenings)} onSelect={toggleOpening} />
           <Levels model={real} hidden={hiddenLevels} locked={lockedLevels} onToggle={toggleLevel} active={model.levels.some((l) => l.id === activeLevel) ? activeLevel : null}
             onActive={setActiveLevel} run={run} reject={setStatus} newId={newId} />
         </aside>
         <div className="canvas-area" ref={area}>
           <Canvas model={model} view={view} size={size} tool={tool} preview={preview()} cursor={cursor}
-            selection={new Set([...selection, ...(selectedWall ? [selectedWall.id] : []), ...(selectedOpening ? [selectedOpening.id] : [])])} showGrid={options.grid} onView={setView}
+            selection={new Set([...selection, ...(selectedWall ? [selectedWall.id] : []), ...selectedOpenings])} showGrid={options.grid} onView={setView}
             onMove={onMove} onPick={onPick} onOpen={onOpen} onBox={onBox} grips={grips}
             gripActive={gripDrag !== null} onGripStart={(index) => gripTarget && setGripDrag({ id: gripTarget.id, index })} onGripEnd={onGripEnd}
             openingGrip={openingGrip} openingActive={openingDrag !== null}
