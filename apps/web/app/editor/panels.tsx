@@ -163,7 +163,7 @@ export function Levels({ model, hidden, locked, onToggle, active, onActive, run,
 
 export function Walls({ model, run, reject, selected, onSelect }: {
   model: BuildingModel; run: (c: Command) => boolean; reject: (message: string) => void;
-  selected: ReadonlySet<string>; onSelect: (id: string, additive: boolean) => void;
+  selected: string | null; onSelect: (id: string) => void;
 }) {
   const size = (id: string, key: "thicknessMm" | "heightMm", current: number, input: HTMLInputElement) => {
     const mm = toMm(input.value, false);
@@ -197,7 +197,7 @@ export function Walls({ model, run, reject, selected, onSelect }: {
 /** Doors and windows: listed with the wall they are in; size, position, hinge and swing are edited here. */
 export function Openings({ model, run, reject, selected, onSelect }: {
   model: BuildingModel; run: (c: Command) => boolean; reject: (message: string) => void;
-  selected: string | null; onSelect: (id: string) => void;
+  selected: ReadonlySet<string>; onSelect: (id: string, additive: boolean) => void;
 }) {
   const number = (id: string, key: "offsetMm" | "widthMm" | "heightMm" | "sillMm", current: number, input: HTMLInputElement) => {
     const mm = toMm(input.value, false);
