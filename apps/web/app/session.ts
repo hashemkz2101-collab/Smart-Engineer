@@ -2,6 +2,8 @@ import { ApiError, createClient } from "@smart-engineer/api-client";
 
 const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "";
 export const configured = baseUrl !== "";
+/** Desktop (Windows) build: one local user, created at first start. */
+export const localMode = process.env.NEXT_PUBLIC_LOCAL_MODE === "1";
 
 const KEY = "se.session";
 let memory: string | null = null; // used when browser storage is unavailable
@@ -27,6 +29,8 @@ const MESSAGES: Record<string, string> = {
   invalid_input: "اطلاعات واردشده معتبر نیست.",
   email_not_configured: "ارسال ایمیل روی سرور تنظیم نشده است.",
   invalid_or_expired_token: "پیوند بازیابی نامعتبر یا منقضی است.",
+  already_set_up: "فعال‌سازی قبلاً انجام شده است. وارد شوید.",
+  disabled_in_local_mode: "ثبت‌نام در این نسخه وجود ندارد.",
   network_error: "ارتباط با سرور برقرار نشد.",
 };
 

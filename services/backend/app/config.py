@@ -2,6 +2,9 @@
 import os
 from dataclasses import dataclass, field
 
+# origins of the Tauri window on Windows, used by the local (desktop) mode
+LOCAL_ORIGINS = ("http://tauri.localhost", "https://tauri.localhost", "tauri://localhost")
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -14,6 +17,8 @@ class Settings:
     smtp_password: str | None = field(default=None, repr=False)
     mail_from: str | None = None
     reset_url: str | None = None  # web page that receives ?token=
+    # desktop mode: one local user on this computer, set up at first start (see local_mode)
+    local_mode: bool = False
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -31,4 +36,5 @@ class Settings:
             smtp_password=env("SE_SMTP_PASSWORD"),
             mail_from=env("SE_MAIL_FROM") or None,
             reset_url=env("SE_RESET_URL") or None,
+            local_mode=env("SE_LOCAL_MODE") == "1",
         )
