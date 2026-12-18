@@ -123,6 +123,11 @@ export type LineDrawing = {
   type: "line";
 };
 
+export type LocalLoginIn = {
+  password: string;
+  username: string;
+};
+
 export type LoginIn = {
   email: string;
   password: string;
@@ -213,9 +218,20 @@ export type SessionOut = {
   token_type: string;
 };
 
+export type SetupIn = {
+  display_name?: string | null;
+  password: string;
+  username: string;
+};
+
 export type Site = {
   boundary: Array<Point> | null;
   northAngleDeg: number | null;
+};
+
+export type StatusOut = {
+  local_mode: boolean;
+  setup_required: boolean;
 };
 
 export type TextDrawing = {

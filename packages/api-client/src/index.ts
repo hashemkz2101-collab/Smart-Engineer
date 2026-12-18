@@ -1,5 +1,6 @@
 import type {
   AcceptedOut, BuildingModel, DraftOut, DxfPreview, ProfileOut, ProjectDetail, ProjectSummary, SessionOut,
+  StatusOut,
 } from "./types.gen.js";
 
 export type * from "./types.gen.js";
@@ -75,6 +76,13 @@ export function createClient(options: ClientOptions) {
     login: (email: string, password: string) =>
       call<SessionOut>("POST", "/auth/login", { email, password }),
     logout: () => call<void>("POST", "/auth/logout"),
+    /** Desktop version: whether this computer still needs its first-start setup. */
+    localStatus: () => call<StatusOut>("GET", "/local/status"),
+    /** Desktop version: creates the only user (allowed once) and signs in. */
+    localSetup: (username: string, password: string, display_name?: string) =>
+      call<SessionOut>("POST", "/local/setup", { username, password, display_name }),
+    localLogin: (username: string, password: string) =>
+      call<SessionOut>("POST", "/local/login", { username, password }),
     me: () => call<ProfileOut>("GET", "/auth/me"),
     requestPasswordReset: (email: string) =>
       call<AcceptedOut>("POST", "/auth/password-reset/request", { email }),

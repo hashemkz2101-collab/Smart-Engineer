@@ -1,0 +1,119 @@
+name: Windows installer (local database)
+
+# Builds the Windows 10/11 installer: the web interface, a local backend with a SQLite database
+# (packaged with PyInstaller) and the Tauri window. The installer is the `windows-installer` artifact.
+on:
+  push:
+    branches: [main, feat/windows-local]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  LOCAL_API_PORT: "18765" # must match DEFAULT_PORT in services/backend/app/local_server.py
+
+jobs:
+  windows:
+    name: Windows installer
+    runs-on: windows-latest
+    env:
+      NEXT_PUBLIC_API_URL: http://127.0.0.1:18765
+      NEXT_PUBLIC_LOCAL_MODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+
+      - run: scripts/ci-run.sh npm ci --no-audit --no-fund
+      - run: scripts/ci-run.sh npm run build:web
+      - run: test -f apps/web/out/index.html
+
+      - name: Backend tests (SQLite, desktop mode)
+        working-directory: services/backend
+        run: |
+          ../../scripts/ci-run.sh pip install -c requirements.lock -e ".[dev]"
+          ../../scripts/ci-run.sh pytest -v tests/test_local_mode.py
+
+      - name: Package the local backend (PyInstaller)
+        working-directory: services/backend
+        run: |
+          ../../scripts/ci-run.sh pip install "pyinstaller>=6.10,<7"
+          ../../scripts/ci-run.sh pyinstaller --noconfirm --clean --onedir --noconsole \
+            --name se-backend --distpath ../../apps/windows/src-tauri/resources \
+            --workpath build --specpath build \
+            --paths . --add-data "$(pwd -W)/migrations;migrations" \
+            --collect-submodules uvicorn --collect-all ezdxf \
+            --hidden-import sqlalchemy.dialects.sqlite \
+            --exclude-module psycopg --exclude-module psycopg_binary \
+            app/local_server.py
+          test -f ../../apps/windows/src-tauri/resources/se-backend/se-backend.exe
+
+      - name: Smoke test of the packaged backend
+        run: |
+          exe=apps/windows/src-tauri/resources/se-backend/se-backend.exe
+          data="$RUNNER_TEMP/smoke-data"
+          "$exe" --data-dir "$(cygpath -w "$data")" &
+          ok=""
+          for i in $(seq 1 40); do
+            curl -sf "http://127.0.0.1:$LOCAL_API_PORT/health" >/dev/null && ok=1 && break
+            sleep 1
+          done
+          if [ -z "$ok" ]; then
+            echo "::error title=Backend did not start::$(tail -n 30 "$data/backend.log" 2>&1 | tr '\n' ' ')"
+            exit 1
+          fi
+          api="http://127.0.0.1:$LOCAL_API_PORT/api/v1"
+          json='-H Content-Type:application/json'
+          test "$(curl -sf $api/local/status)" = '{"local_mode":true,"setup_required":true}'
+          curl -sf $json -d '{"username":"smoke","password":"smoke-pass-1"}' $api/local/setup | grep -q access_token
+          test "$(curl -sf $api/local/status)" = '{"local_mode":true,"setup_required":false}'
+          curl -sf $json -d '{"username":"smoke","password":"smoke-pass-1"}' $api/local/login | grep -q access_token
+          code=$(curl -s -o /dev/null -w '%{http_code}' $json -d '{"username":"smoke","password":"bad-pass-99"}' $api/local/login)
+          test "$code" = 401
+          taskkill //F //IM se-backend.exe //T || true
+
+      - name: Build the installer (Tauri)
+        run: scripts/ci-run.sh npm run package -w @smart-engineer/windows -- -- --locked
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: apps/windows/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+
+      - name: Install and start the app (checks that the window starts its backend)
+        continue-on-error: true
+        run: |
+          installer=$(ls apps/windows/src-tauri/target/release/bundle/nsis/*.exe | head -n 1)
+          "$installer" //S
+          sleep 5
+          app="$LOCALAPPDATA/Smart Engineer/smart-engineer.exe"
+          ls -la "$LOCALAPPDATA/Smart Engineer" || true
+          "$app" &
+          ok=""
+          for i in $(seq 1 60); do
+            curl -sf "http://127.0.0.1:$LOCAL_API_PORT/api/v1/local/status" && ok=1 && break
+            sleep 1
+          done
+          echo
+          if [ -z "$ok" ]; then
+            echo "::error title=Installed app did not start its backend::see the job log"
+            ls -la "$APPDATA/com.smartengineer.desktop" || true
+            tail -n 40 "$APPDATA/com.smartengineer.desktop/backend.log" || true
+            exit 1
+          fi
+          taskkill //F //IM smart-engineer.exe //T || true
+          sleep 3
+          # the backend must stop together with the window
+          if curl -sf "http://127.0.0.1:$LOCAL_API_PORT/health" >/dev/null; then
+            echo "::warning title=Backend still running after the window was closed::"
+            taskkill //F //IM se-backend.exe //T || true
+          fi
