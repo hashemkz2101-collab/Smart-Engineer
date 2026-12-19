@@ -25,7 +25,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
 
-      - name: Build the web pages (no fixed server address: the app supplies its own)
+      - name: Build the web pages (the app supplies its own server address)
         env:
           NEXT_PUBLIC_API_URL: ""
         run: |
@@ -43,7 +43,7 @@ jobs:
             --exclude-module psycopg --exclude-module psycopg_binary
           ls dist/smart-engineer-backend | head -20
 
-      - name: Local server smoke test (activation, login, project, restart keeps data)
+      - name: Local server smoke test (activation, login, project, restart)
         working-directory: services/backend/dist/smart-engineer-backend
         env:
           SE_DATA_DIR: ${{ runner.temp }}/se-smoke
