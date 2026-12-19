@@ -54,7 +54,7 @@ jobs:
             echo "server did not start"; cat "$SE_DATA_DIR/logs/backend.log" || true; return 1; }
           start
           api=http://127.0.0.1:8765/api/v1
-          curl -sf $api/setup/status | tee /dev/stderr | grep -q '"needs_setup":true'
+          curl -sf $api/setup/status > status.json; cat status.json; grep -q '"needs_setup":true' status.json
           curl -sf -X POST $api/setup -H 'Content-Type: application/json' \
             -d '{"username":"smoke","password":"smoke-password-1"}' | grep -q local.invalid
           TOKEN=$(curl -sf -X POST $api/auth/login -H 'Content-Type: application/json' \
