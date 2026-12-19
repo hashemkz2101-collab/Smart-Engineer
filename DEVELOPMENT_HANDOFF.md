@@ -252,6 +252,17 @@ DXF مفهوم «محور» و «طبقهٔ ساختمان» ندارد، پس �
 پس از تغییر API: `python scripts/export_openapi.py` (در `services/backend`) و `npm run gen:api`.
 محیط بدون دسترسی به مخازن بسته: آزمون کامل از CI روی Pull Request؛ لاگ job بخش Backend قرارداد تولیدشده را چاپ می‌کند (بلوک `@@BEGIN` با gzip+base64).
 
+## نسخهٔ ویندوز محلی (شاخه `feat/windows-desktop`؛ آزمایشی)
+
+- برنامهٔ ویندوز بدون سرور آنلاین کار می‌کند: Tauri یک سرویس محلی (همان FastAPI، بستهٔ PyInstaller onedir در `resources/backend`) را روی `127.0.0.1` و پورت آزاد اجرا می‌کند و آدرسش را با `window.__SE_API_URL__` به صفحه می‌دهد. با بستن برنامه سرویس هم بسته می‌شود (`--parent-pid` و kill در `RunEvent::Exit`).
+- دیتابیس: SQLite در `%APPDATA%\Smart Engineer\smart-engineer.db`؛ لاگ: `...\logs\backend.log`. مهاجرت‌های موجود (`0001`، `0002`) هنگام شروع اجرا می‌شوند؛ مهاجرت جدیدی اضافه نشد.
+- حالت دسکتاپ با `SE_MODE=desktop` (فقط لانچر `services/backend/desktop_main.py` آن را می‌گذارد). ثبت‌نام (`/auth/register`) بسته است (۴۰۳ `registration_closed`).
+- فعال‌سازی اولیه: `GET /api/v1/setup/status` و `POST /api/v1/setup` (نام کاربری، نام نمایشی اختیاری، رمز حداقل ۱۰ نویسه). فقط وقتی هیچ کاربری نیست کار می‌کند (وگرنه ۴۰۹ `already_set_up`)؛ در حالت سرور ۴۰۳ `setup_not_available`.
+- قرارداد: شناسهٔ ورود همان فیلد `email` است و در دسکتاپ `نام‌کاربری@local.invalid` ذخیره می‌شود (`localEmail` در api-client). بازیابی رمز با ایمیل در دسکتاپ وجود ندارد؛ رمز فراموش‌شده یعنی حذف فایل دیتابیس (کاربر باید بداند).
+- نوع `UtcDateTime` در `app/db.py` زمان‌ها را روی SQLite هم UTC و آگاه از منطقه برمی‌گرداند؛ `PRAGMA foreign_keys=ON` برای SQLite فعال است. `with_for_update` در SQLite نادیده گرفته می‌شود (کاربر محلی یکی است).
+- workflow: `.github/workflows/windows-desktop.yml` (اجرای دستی یا push به این شاخه) → آزمون دود سرویس بسته‌بندی‌شده → نصب‌کنندهٔ NSIS (artifact `smart-engineer-windows`).
+- **آزمون‌نشده:** اجرای واقعی روی ویندوز ۱۰ (فقط runner)، رفتار آنتی‌ویروس/SmartScreen (نصب‌کننده امضا نشده)، نصب WebView2 بدون اینترنت، به‌روزرسانی خودکار (وجود ندارد)، حجم نصب‌کننده.
+
 ## ۷. محدودیت‌ها
 - **دستور مالک (2026-11-29):** ادغام‌ها بدون انتظار برای تأیید او انجام شود. بررسی CI و تعارض‌ها همچنان لازم است. این دستور، تأیید مهاجرت گسترده، بازنویسی ساختار یا حذف قابلیت نیست.
 - **دستور مالک (سیستم Skillها، 2026-12-01):** هیچ Commit، Push، Merge یا انتشار نهایی بدون اجازه صریح او.

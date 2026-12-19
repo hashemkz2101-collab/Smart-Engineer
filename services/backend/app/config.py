@@ -14,6 +14,7 @@ class Settings:
     smtp_password: str | None = field(default=None, repr=False)
     mail_from: str | None = None
     reset_url: str | None = None  # web page that receives ?token=
+    mode: str = "server"  # "desktop": single local user, SQLite, closed registration
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -31,4 +32,9 @@ class Settings:
             smtp_password=env("SE_SMTP_PASSWORD"),
             mail_from=env("SE_MAIL_FROM") or None,
             reset_url=env("SE_RESET_URL") or None,
+            mode=env("SE_MODE", "server"),
         )
+
+    @property
+    def desktop(self) -> bool:
+        return self.mode == "desktop"

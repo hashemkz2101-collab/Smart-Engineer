@@ -4,6 +4,12 @@ import type {
 
 export type * from "./types.gen.js";
 
+/** Login names of the Windows edition are stored as `name@local.invalid`. */
+export const LOCAL_EMAIL_DOMAIN = "local.invalid";
+export const localEmail = (username: string) => `${username.trim().toLowerCase()}@${LOCAL_EMAIL_DOMAIN}`;
+
+export interface SetupStatus { mode: string; needs_setup: boolean }
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
@@ -24,13 +30,15 @@ function errorCode(body: unknown): string {
 }
 
 export interface ClientOptions {
-  baseUrl: string;
+  /** A function lets the address be decided at run time (the Windows edition learns its port at start). */
+  baseUrl: string | (() => string);
   getToken: () => string | null;
   fetch?: typeof fetch;
 }
 
 export function createClient(options: ClientOptions) {
-  const base = `${options.baseUrl.replace(/\/+$/, "")}/api/v1`;
+  const baseUrl = () =>
+    `${(typeof options.baseUrl === "function" ? options.baseUrl() : options.baseUrl).replace(/\/+$/, "")}/api/v1`;
 
   async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
     const headers: Record<string, string> = {};
@@ -39,7 +47,7 @@ export function createClient(options: ClientOptions) {
     if (body !== undefined) headers["Content-Type"] = "application/json";
     let response: Response;
     try {
-      response = await (options.fetch ?? fetch)(base + path, {
+      response = await (options.fetch ?? fetch)(baseUrl() + path, {
         method, headers, body: body === undefined ? undefined : JSON.stringify(body),
       });
     } catch {
@@ -60,7 +68,7 @@ export function createClient(options: ClientOptions) {
     if (body !== undefined) headers["Content-Type"] = "application/dxf";
     let response: Response;
     try {
-      response = await (options.fetch ?? fetch)(base + path, { method, headers, body });
+      response = await (options.fetch ?? fetch)(baseUrl() + path, { method, headers, body });
     } catch {
       throw new ApiError(0, "network_error");
     }
@@ -70,6 +78,10 @@ export function createClient(options: ClientOptions) {
 
   const id = encodeURIComponent;
   return {
+    setupStatus: () => call<SetupStatus>("GET", "/setup/status"),
+    /** First run of the Windows edition: creates the one local account. */
+    setup: (username: string, password: string, display_name?: string) =>
+      call<ProfileOut>("POST", "/setup", { username, password, display_name: display_name || null }),
     register: (email: string, password: string, display_name: string) =>
       call<ProfileOut>("POST", "/auth/register", { email, password, display_name }),
     login: (email: string, password: string) =>

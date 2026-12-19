@@ -21,6 +21,8 @@ function fake(status: number, body: unknown, token: string | null = null) {
 test("every client call exists in the API contract", async () => {
   const { client, calls } = fake(200, {});
   const invoke: Record<keyof ApiClient, () => Promise<unknown>> = {
+    setupStatus: () => client.setupStatus(),
+    setup: () => client.setup("user", "p"),
     register: () => client.register("a@b.co", "p", "n"),
     login: () => client.login("a@b.co", "p"),
     logout: () => client.logout(),
@@ -45,6 +47,19 @@ test("every client call exists in the API contract", async () => {
     assert.ok(spec.paths[path]?.[init.method!.toLowerCase()], `${init.method} ${path}`);
   }
   assert.equal(calls.length, Object.keys(invoke).length);
+});
+
+test("the address may be decided at run time", async () => {
+  let base = "http://one.test";
+  const urls: string[] = [];
+  const client = createClient({
+    baseUrl: () => base, getToken: () => null,
+    fetch: (async (url: string) => { urls.push(url); return new Response("{}", { status: 200 }); }) as typeof fetch,
+  });
+  await client.me();
+  base = "http://127.0.0.1:5000/";
+  await client.me();
+  assert.deepEqual(urls, ["http://one.test/api/v1/auth/me", "http://127.0.0.1:5000/api/v1/auth/me"]);
 });
 
 test("token is sent only when present", async () => {

@@ -101,7 +101,9 @@ def current_user(token: UserToken = Depends(current_token), db: Session = Depend
 
 
 @router.post("/register", status_code=201, response_model=ProfileOut)
-def register(body: RegisterIn, db: Session = Depends(get_db)):
+def register(body: RegisterIn, request: Request, db: Session = Depends(get_db)):
+    if request.app.state.settings.desktop:
+        raise HTTPException(403, "registration_closed")
     user = User(email=body.email, display_name=body.display_name,
                 password_hash=hash_password(body.password))
     db.add(user)
